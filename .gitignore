@@ -1,27 +1,16 @@
-# Secrets & Environment Variables (NEVER push these)
 .env
 .env.*
 !.env.example
-
-# React / Node
 node_modules/
 dist/
 build/
 .vite/
-
-# Python / ML
 __pycache__/
 *.pyc
 venv/
 .venv/
-
-# Large generated seed CSVs (optional - keeps the repo light)
 *.csv
-
-# OS / Editor junk
 .DS_Store
 Thumbs.db
-
-# Synthetic data generation scripts
 generate_data.py
 generate_missing_sales.py
