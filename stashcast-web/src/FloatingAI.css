@@ -1,0 +1,128 @@
+#floating-ai-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 1000;
+}
+
+#floating-ai-panel {
+  width: 380px;
+  max-width: calc(100vw - 48px);
+  height: 500px;
+  max-height: calc(100vh - 110px);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  border: 1px solid #c7d2fe;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+#floating-ai-header {
+  background: #4f46e5;
+  color: white;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#floating-ai-title {
+  font-weight: bold;
+  font-size: 15px;
+}
+
+#floating-ai-subtitle {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+#floating-ai-close-btn {
+  background: transparent;
+  border: none;
+  color: white;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+#floating-ai-response-area {
+  flex: 1;
+  padding: 14px;
+  overflow-y: auto;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.floating-ai-placeholder {
+  color: var(--text-muted);
+  margin: 0;
+}
+
+#floating-ai-quick-prompts {
+  padding: 10px 12px 6px;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.floating-ai-prompt-btn {
+  padding: 5px 9px;
+  font-size: 11px;
+  background: #eef2ff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
+  border-radius: 14px;
+  cursor: pointer;
+  text-align: left;
+}
+
+#floating-ai-form {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border-subtle);
+}
+
+#floating-ai-input {
+  flex: 1;
+  padding: 9px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  font-size: 13px;
+}
+
+#floating-ai-send-btn {
+  padding: 9px 14px;
+  background: #4f46e5;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 13px;
+}
+
+#floating-ai-toggle-btn {
+  float: right;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: #4f46e5;
+  color: white;
+  border: none;
+  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.4);
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

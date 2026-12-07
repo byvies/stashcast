@@ -3,33 +3,25 @@ import { supabase } from './supabase';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
+import './Forecast.css';
 
 const HORIZON_OPTIONS = [
   {
     days: 7,
     label: '7 Days',
     confidence: 'High Confidence',
-    bg: '#f0fdf4',
-    border: '#86efac',
-    text: '#166534',
     notice: 'Best for active restocking. Based on past day-of-week and payday trends—sudden promotions or local events are not factored in.'
   },
   {
     days: 28,
     label: '28 Days',
     confidence: 'Moderate Confidence',
-    bg: '#fffbeb',
-    border: '#fcd34d',
-    text: '#92400e',
     notice: 'Useful for monthly stock budgeting. Accuracy drops further out, so check live stock weekly before placing large restock orders.'
   },
   {
     days: 84,
     label: '12 Weeks',
     confidence: 'Rough Estimate (Weekly)',
-    bg: '#fff7ed',
-    border: '#fdba74',
-    text: '#9a3412',
     notice: 'Grouped into 12 weekly totals for rough long-term planning only—not exact restocking. Assumes past patterns repeat and cannot predict festive spikes or sudden market changes.'
   }
 ];
@@ -219,38 +211,30 @@ export default function Forecast({ initialProduct }) {
       : storeSummary;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div id="forecast-page">
 
       {/* Section 1: Interactive Single-Product Forecast Workspace */}
-      <div style={{ background: 'white', padding: '24px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
-          <div>
-            <h2 style={{ margin: '0 0 4px 0', color: '#0f172a' }}>Demand Forecast</h2>
-            <p style={{ margin: 0, fontSize: '14px', color: '#64748b' }}>
+      <div id="forecast-workspace-card" className="forecast-card">
+        <div id="forecast-workspace-header">
+          <div id="forecast-workspace-heading">
+            <h2 id="forecast-title">Demand Forecast</h2>
+            <p id="forecast-subtitle">
               Select any product and timeframe to run a Scikit-Learn Random Forest demand prediction.
             </p>
           </div>
 
           {/* Horizon Toggles */}
-          <div style={{ display: 'flex', gap: '6px' }}>
+          <div id="forecast-horizon-buttons">
             {HORIZON_OPTIONS.map((opt) => {
               const isActive = forecastHorizon === opt.days;
               return (
                 <button
                   key={opt.days}
+                  id={`forecast-horizon-${opt.days}d-btn`}
+                  className={`forecast-horizon-btn${isActive ? ' is-active' : ''}`}
                   type="button"
                   disabled={isForecasting}
                   onClick={() => handleHorizonChange(opt.days)}
-                  style={{
-                    padding: '8px 14px',
-                    fontSize: '13px',
-                    fontWeight: 'bold',
-                    borderRadius: '6px',
-                    border: isActive ? '1px solid #0066cc' : '1px solid #cbd5e1',
-                    background: isActive ? '#0066cc' : 'white',
-                    color: isActive ? 'white' : '#334155',
-                    cursor: 'pointer'
-                  }}
                 >
                   {opt.label}
                 </button>
@@ -260,8 +244,8 @@ export default function Forecast({ initialProduct }) {
         </div>
 
         {/* Product Selector Dropdown */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <label htmlFor="forecast-product-select" style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+        <div id="forecast-product-bar">
+          <label id="forecast-product-label" htmlFor="forecast-product-select">
             Product:
           </label>
           <select
@@ -269,14 +253,6 @@ export default function Forecast({ initialProduct }) {
             value={selectedProduct}
             onChange={(e) => handleProductChange(e.target.value)}
             disabled={isForecasting}
-            style={{
-              minWidth: '280px',
-              padding: '9px 12px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              fontSize: '14px',
-              background: 'white'
-            }}
           >
             {products.map((p) => (
               <option key={p.product_id} value={p.product_name}>
@@ -286,74 +262,56 @@ export default function Forecast({ initialProduct }) {
           </select>
 
           {forecastMAE !== null && !forecastError && (
-            <span style={{
-              fontSize: '12px',
-              background: '#e0f2fe',
-              color: '#0369a1',
-              padding: '5px 10px',
-              borderRadius: '14px',
-              fontWeight: 'bold'
-            }}>
+            <span id="forecast-mae-badge">
               Avg. Daily Error: ±{forecastMAE} units/day
             </span>
           )}
         </div>
 
         {/* Confidence & Reliability Banner */}
-        <div style={{
-          background: activeHorizon.bg,
-          border: `1px solid ${activeHorizon.border}`,
-          color: activeHorizon.text,
-          padding: '10px 14px',
-          borderRadius: '6px',
-          fontSize: '13px',
-          lineHeight: '1.45'
-        }}>
+        <div
+          id="forecast-horizon-notice"
+          className={`forecast-horizon-notice forecast-horizon-notice--${activeHorizon.days}`}
+        >
           <strong>{activeHorizon.label} — {activeHorizon.confidence}:</strong> {activeHorizon.notice}
         </div>
 
         {/* Selected Product Quick Stats */}
         {currentProductObj && !forecastError && !isForecasting && forecastTotal !== null && (
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-            gap: '12px'
-          }}>
-            <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Current Stock</div>
-              <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#0f172a', marginTop: '4px' }}>
+          <div id="forecast-stats-grid">
+            <div id="forecast-stat-stock" className="forecast-stat-card">
+              <div className="forecast-stat-label">Current Stock</div>
+              <div id="forecast-stat-stock-value" className="forecast-stat-value">
                 {currentStock} units
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
+            <div id="forecast-stat-predicted" className="forecast-stat-card">
+              <div className="forecast-stat-label">
                 Predicted ({activeHorizon.label})
               </div>
-              <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#0066cc', marginTop: '4px' }}>
+              <div id="forecast-stat-predicted-value" className="forecast-stat-value">
                 {forecastTotal} units
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
+            <div id="forecast-stat-shortfall" className="forecast-stat-card">
+              <div className="forecast-stat-label">
                 Est. Shortfall ({activeHorizon.label})
               </div>
-              <div style={{
-                fontSize: '20px',
-                fontWeight: 'bold',
-                color: horizonShortfall > 0 ? '#dc2626' : '#16a34a',
-                marginTop: '4px'
-              }}>
+              <div
+                id="forecast-stat-shortfall-value"
+                className={`forecast-stat-value ${horizonShortfall > 0 ? 'is-shortfall' : 'is-sufficient'}`}
+              >
                 {horizonShortfall > 0 ? `${horizonShortfall} units` : 'Sufficient'}
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
+            <div id="forecast-stat-cost" className="forecast-stat-card">
+              <div className="forecast-stat-label">
                 Est. Restock Cost
               </div>
-              <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#4f46e5', marginTop: '4px' }}>
+              <div id="forecast-stat-cost-value" className="forecast-stat-value">
                 RM {horizonEstCost}
               </div>
             </div>
@@ -362,22 +320,15 @@ export default function Forecast({ initialProduct }) {
 
         {/* Main Line Chart */}
         {isForecasting ? (
-          <p style={{ color: '#64748b', textAlign: 'center', padding: '60px 0', margin: 0 }}>
+          <p id="forecast-chart-loading">
             Running {activeHorizon.label} ML forecast for {selectedProduct}...
           </p>
         ) : forecastError ? (
-          <div style={{
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
-            color: '#991b1b',
-            padding: '16px',
-            borderRadius: '6px',
-            fontSize: '14px'
-          }}>
+          <div id="forecast-chart-error">
             <strong>Forecast Unavailable:</strong> {forecastError}
           </div>
         ) : forecastData.length > 0 ? (
-          <div style={{ height: '300px', width: '100%' }}>
+          <div id="forecast-main-chart">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={forecastData} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -392,50 +343,33 @@ export default function Forecast({ initialProduct }) {
       </div>
 
       {/* Section 2: Store-Wide 7-Day Restock Plan + CSV Export */}
-      <div style={{ background: 'white', padding: '24px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <h3 style={{ margin: '0 0 4px 0', color: '#0f172a' }}>Store-Wide 7-Day Restock Plan</h3>
-            <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>
+      <div id="forecast-restock-card" className="forecast-card">
+        <div id="forecast-restock-header">
+          <div id="forecast-restock-heading">
+            <h3 id="forecast-restock-title">Store-Wide 7-Day Restock Plan</h3>
+            <p id="forecast-restock-subtitle">
               {urgentCount} items need attention · Total estimated 7-day restock budget:{' '}
-              <strong style={{ color: '#4f46e5' }}>
+              <strong id="forecast-total-restock-cost">
                 RM {totalRestockCostRM.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </strong>
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <div id="forecast-restock-actions">
             <button
+              id="forecast-urgent-filter-btn"
+              className={restockFilter === 'URGENT' ? 'is-urgent' : ''}
               type="button"
               onClick={() => setRestockFilter(restockFilter === 'ALL' ? 'URGENT' : 'ALL')}
-              style={{
-                padding: '8px 12px',
-                borderRadius: '6px',
-                fontSize: '13px',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                border: restockFilter === 'URGENT' ? '1px solid #dc2626' : '1px solid #cbd5e1',
-                background: restockFilter === 'URGENT' ? '#fef2f2' : 'white',
-                color: restockFilter === 'URGENT' ? '#b91c1c' : '#334155'
-              }}
             >
               {restockFilter === 'URGENT' ? `Showing Urgent (${urgentCount})` : `Filter Urgent Only (${urgentCount})`}
             </button>
 
             <button
+              id="forecast-download-csv-btn"
               type="button"
               disabled={isLoadingSummary || storeSummary.length === 0}
               onClick={handleDownloadCSV}
-              style={{
-                padding: '8px 14px',
-                background: '#16a34a',
-                color: 'white',
-                border: 'none',
-                borderRadius: '6px',
-                fontSize: '13px',
-                fontWeight: 'bold',
-                cursor: 'pointer'
-              }}
             >
               Download Restock CSV
             </button>
@@ -443,89 +377,66 @@ export default function Forecast({ initialProduct }) {
         </div>
 
         {isLoadingSummary ? (
-          <p style={{ color: '#64748b', fontSize: '14px', padding: '20px 0' }}>
+          <p id="forecast-summary-loading">
             Calculating 7-day ML predictions for all products...
           </p>
         ) : summaryError ? (
-          <p style={{ color: '#991b1b', fontSize: '14px' }}>
+          <p id="forecast-summary-error">
             Could not load store-wide summary. Check if FastAPI is running on port 8000.
           </p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
+          <div id="forecast-restock-table-wrapper">
+            <table id="forecast-restock-table">
               <thead>
-                <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-                  <th style={{ padding: '10px 12px', color: '#475569' }}>Product</th>
-                  <th style={{ padding: '10px 12px', color: '#475569' }}>Current Stock</th>
-                  <th style={{ padding: '10px 12px', color: '#475569' }}>7-Day Demand</th>
-                  <th style={{ padding: '10px 12px', color: '#475569' }}>Suggested Restock</th>
-                  <th style={{ padding: '10px 12px', color: '#475569' }}>Est. Cost (RM)</th>
-                  <th style={{ padding: '10px 12px', color: '#475569' }}>Status</th>
-                  <th style={{ padding: '10px 12px', color: '#475569' }}>Chart</th>
+                <tr id="forecast-restock-thead-row">
+                  <th className="forecast-restock-th">Product</th>
+                  <th className="forecast-restock-th">Current Stock</th>
+                  <th className="forecast-restock-th">7-Day Demand</th>
+                  <th className="forecast-restock-th">Suggested Restock</th>
+                  <th className="forecast-restock-th">Est. Cost (RM)</th>
+                  <th className="forecast-restock-th">Status</th>
+                  <th className="forecast-restock-th">Chart</th>
                 </tr>
               </thead>
               <tbody>
                 {visibleSummary.map((item) => {
                   const isCritical = item.status === 'CRITICAL';
                   const isLow = item.status === 'LOW_STOCK';
-                  const badgeStyle = isCritical
-                    ? { bg: '#fef2f2', color: '#b91c1c', border: '#fecaca' }
+                  const badgeClass = isCritical
+                    ? 'status-critical'
                     : isLow
-                    ? { bg: '#fffbeb', color: '#b45309', border: '#fde68a' }
-                    : { bg: '#f0fdf4', color: '#15803d', border: '#bbf7d0' };
+                    ? 'status-low'
+                    : 'status-ok';
+                  const isSelected = item.product === selectedProduct;
 
                   return (
                     <tr
                       key={item.product}
-                      style={{
-                        borderBottom: '1px solid #f1f5f9',
-                        background: item.product === selectedProduct ? '#eff6ff' : 'transparent'
-                      }}
+                      className={`forecast-restock-row${isSelected ? ' is-selected' : ''}`}
                     >
-                      <td style={{ padding: '10px 12px', fontWeight: 600, color: '#0f172a' }}>{item.product}</td>
-                      <td style={{ padding: '10px 12px' }}>{item.stock}</td>
-                      <td style={{ padding: '10px 12px', fontWeight: 'bold', color: '#0066cc' }}>
+                      <td className="forecast-cell forecast-cell-product">{item.product}</td>
+                      <td className="forecast-cell">{item.stock}</td>
+                      <td className="forecast-cell forecast-cell-demand">
                         {item.predicted_7d_demand}
                       </td>
-                      <td style={{
-                        padding: '10px 12px',
-                        fontWeight: 'bold',
-                        color: item.suggested_restock_qty > 0 ? '#dc2626' : '#64748b'
-                      }}>
+                      <td className={`forecast-cell forecast-cell-restock${item.suggested_restock_qty > 0 ? ' has-restock' : ''}`}>
                         {item.suggested_restock_qty > 0 ? `+${item.suggested_restock_qty}` : '0'}
                       </td>
-                      <td style={{ padding: '10px 12px', fontWeight: 500 }}>
+                      <td className="forecast-cell forecast-cell-cost">
                         RM {Number(item.est_restock_cost_rm).toFixed(2)}
                       </td>
-                      <td style={{ padding: '10px 12px' }}>
-                        <span style={{
-                          padding: '3px 9px',
-                          borderRadius: '12px',
-                          fontSize: '11px',
-                          fontWeight: 'bold',
-                          background: badgeStyle.bg,
-                          color: badgeStyle.color,
-                          border: `1px solid ${badgeStyle.border}`
-                        }}>
+                      <td className="forecast-cell">
+                        <span className={`forecast-status-badge ${badgeClass}`}>
                           {item.status.replace('_', ' ')}
                         </span>
                       </td>
-                      <td style={{ padding: '10px 12px' }}>
+                      <td className="forecast-cell">
                         <button
                           type="button"
+                          className={`forecast-inspect-btn${isSelected ? ' is-selected' : ''}`}
                           onClick={() => handleInspectFromTable(item.product)}
-                          style={{
-                            padding: '5px 10px',
-                            background: item.product === selectedProduct ? '#0066cc' : 'white',
-                            color: item.product === selectedProduct ? 'white' : '#0066cc',
-                            border: '1px solid #0066cc',
-                            borderRadius: '5px',
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            cursor: 'pointer'
-                          }}
                         >
-                          {item.product === selectedProduct ? 'Viewing' : 'Inspect'}
+                          {isSelected ? 'Viewing' : 'Inspect'}
                         </button>
                       </td>
                     </tr>

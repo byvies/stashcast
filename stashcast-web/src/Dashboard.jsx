@@ -5,33 +5,25 @@ import {
   BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
+import './Dashboard.css';
 
 const HORIZON_OPTIONS = [
   {
     days: 7,
     label: '7 Days',
     confidence: 'High Confidence',
-    bg: '#f0fdf4',
-    border: '#86efac',
-    text: '#166534',
     notice: 'Best for active restocking. Based on past day-of-week and payday trends—sudden promotions are not factored in.'
   },
   {
     days: 28,
     label: '28 Days',
     confidence: 'Moderate Confidence',
-    bg: '#fffbeb',
-    border: '#fcd34d',
-    text: '#92400e',
     notice: 'Useful for monthly stock budgeting. Accuracy drops further out, so check live stock weekly before placing large orders.'
   },
   {
     days: 84,
     label: '12 Weeks',
     confidence: 'Rough Estimate (Weekly)',
-    bg: '#fff7ed',
-    border: '#fdba74',
-    text: '#9a3412',
     notice: 'Grouped into weekly totals for long-term planning only—not exact restocking. Assumes past patterns repeat.'
   }
 ];
@@ -167,40 +159,20 @@ export default function Dashboard({ onNavigate }) {
   const activeHorizon = HORIZON_OPTIONS.find((h) => h.days === forecastHorizon) || HORIZON_OPTIONS[0];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div id="dashboard-page">
 
       {/* Low-Stock Alert Banner */}
       {lowStockItems.length > 0 && (
-        <div style={{
-          background: '#fef2f2',
-          border: '1px solid #f87171',
-          color: '#991b1b',
-          padding: '12px 16px',
-          borderRadius: '8px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '12px',
-          flexWrap: 'wrap'
-        }}>
-          <div style={{ fontSize: '14px' }}>
+        <div id="dashboard-low-stock-banner">
+          <div id="dashboard-low-stock-text">
             <strong>Low Stock Alert ({lowStockItems.length} items):</strong>{' '}
             {lowStockItems.slice(0, 4).map((item) => `${item.product_name} (${item.current_stock})`).join(', ')}
             {lowStockItems.length > 4 && ` +${lowStockItems.length - 4} more`}
           </div>
           <button
+            id="dashboard-review-stock-btn"
             type="button"
             onClick={() => onNavigate?.('inventory')}
-            style={{
-              padding: '6px 12px',
-              background: '#dc2626',
-              color: 'white',
-              border: 'none',
-              borderRadius: '6px',
-              fontSize: '12px',
-              fontWeight: 'bold',
-              cursor: 'pointer'
-            }}
           >
             Review Stock →
           </button>
@@ -208,81 +180,59 @@ export default function Dashboard({ onNavigate }) {
       )}
 
       {/* Row 1: Top KPI Cards */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-        gap: '16px'
-      }}>
-        <div style={{ background: 'white', padding: '18px 20px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Total Products</div>
-          <div style={{ fontSize: '26px', fontWeight: 'bold', color: '#0f172a', marginTop: '6px' }}>{products.length}</div>
-          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>Across {categoryChartData.length} categories</div>
+      <div id="dashboard-kpi-grid">
+        <div id="dashboard-kpi-total-products" className="dashboard-kpi-card">
+          <div className="dashboard-kpi-label">Total Products</div>
+          <div id="dashboard-kpi-total-products-value" className="dashboard-kpi-value">{products.length}</div>
+          <div className="dashboard-kpi-sub">Across {categoryChartData.length} categories</div>
         </div>
 
-        <div style={{ background: 'white', padding: '18px 20px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Low Stock Items</div>
-          <div style={{ fontSize: '26px', fontWeight: 'bold', color: lowStockItems.length > 0 ? '#dc2626' : '#16a34a', marginTop: '6px' }}>
+        <div id="dashboard-kpi-low-stock" className="dashboard-kpi-card">
+          <div className="dashboard-kpi-label">Low Stock Items</div>
+          <div
+            id="dashboard-kpi-low-stock-value"
+            className={`dashboard-kpi-value ${lowStockItems.length > 0 ? 'is-alert' : 'is-ok'}`}
+          >
             {lowStockItems.length}
           </div>
-          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>Below reorder level</div>
+          <div className="dashboard-kpi-sub">Below reorder level</div>
         </div>
 
-        <div style={{ background: 'white', padding: '18px 20px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Inventory Cost Value</div>
-          <div style={{ fontSize: '26px', fontWeight: 'bold', color: '#0f172a', marginTop: '6px' }}>
+        <div id="dashboard-kpi-inventory-value" className="dashboard-kpi-card">
+          <div className="dashboard-kpi-label">Inventory Cost Value</div>
+          <div id="dashboard-kpi-inventory-value-amount" className="dashboard-kpi-value">
             RM {totalInventoryValue.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>Current stock × cost price</div>
+          <div className="dashboard-kpi-sub">Current stock × cost price</div>
         </div>
 
-        <div style={{ background: 'white', padding: '18px 20px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Est. 7-Day Restock Cost</div>
-          <div style={{ fontSize: '26px', fontWeight: 'bold', color: '#4f46e5', marginTop: '6px' }}>
+        <div id="dashboard-kpi-restock-cost" className="dashboard-kpi-card">
+          <div className="dashboard-kpi-label">Est. 7-Day Restock Cost</div>
+          <div id="dashboard-kpi-restock-cost-amount" className="dashboard-kpi-value">
             {estRestockCost !== null
               ? `RM ${estRestockCost.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
               : '—'}
           </div>
-          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>Based on ML shortfall</div>
+          <div className="dashboard-kpi-sub">Based on ML shortfall</div>
         </div>
       </div>
 
       {/* Row 2: Pre-Loaded Forecast Spotlight & Category Bar Chart */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))',
-        gap: '20px'
-      }}>
+      <div id="dashboard-charts-grid">
         {/* Left: Pre-loaded Top-Seller Forecast Spotlight */}
-        <div style={{
-          background: 'white',
-          padding: '20px',
-          borderRadius: '8px',
-          border: '1px solid #e2e8f0',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px'
-        }}>
+        <div id="dashboard-spotlight-card" className="dashboard-chart-card">
           {/* Header + Open Full Forecast Button */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
-            <div>
-              <h3 style={{ margin: 0, color: '#0f172a' }}>Top-Seller Forecast Spotlight</h3>
-              <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#64748b' }}>
+          <div id="dashboard-spotlight-header">
+            <div id="dashboard-spotlight-heading">
+              <h3 id="dashboard-spotlight-title" className="dashboard-section-title">Top-Seller Forecast Spotlight</h3>
+              <p id="dashboard-spotlight-subtitle" className="dashboard-section-subtitle">
                 Switch between 3 top-selling items and forecast timeframes
               </p>
             </div>
             <button
+              id="dashboard-open-forecast-btn"
               type="button"
               onClick={() => onNavigate?.('forecast', spotlightProduct)}
-              style={{
-                padding: '7px 12px',
-                background: '#0066cc',
-                color: 'white',
-                border: 'none',
-                borderRadius: '6px',
-                fontSize: '12px',
-                fontWeight: 'bold',
-                cursor: 'pointer'
-              }}
             >
               Open Full Forecast →
             </button>
@@ -290,25 +240,17 @@ export default function Dashboard({ onNavigate }) {
 
           {/* 3 Selectable Top-Seller Item Buttons */}
           {spotlightChoices.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              {spotlightChoices.map((itemName) => {
+            <div id="dashboard-spotlight-choices">
+              {spotlightChoices.map((itemName, idx) => {
                 const isSelected = spotlightProduct === itemName;
                 return (
                   <button
                     key={itemName}
+                    id={`dashboard-spotlight-choice-${idx + 1}`}
+                    className={`dashboard-choice-btn${isSelected ? ' is-selected' : ''}`}
                     type="button"
                     disabled={isLoadingSpotlight}
                     onClick={() => handleSelectSpotlightItem(itemName)}
-                    style={{
-                      padding: '6px 10px',
-                      fontSize: '12px',
-                      fontWeight: isSelected ? 'bold' : 500,
-                      borderRadius: '16px',
-                      border: isSelected ? '1px solid #4f46e5' : '1px solid #cbd5e1',
-                      background: isSelected ? '#eef2ff' : 'white',
-                      color: isSelected ? '#4338ca' : '#334155',
-                      cursor: 'pointer'
-                    }}
                   >
                     {itemName}
                   </button>
@@ -318,26 +260,18 @@ export default function Dashboard({ onNavigate }) {
           )}
 
           {/* 3 Forecast Horizon Toggle Buttons + Stats */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <div style={{ display: 'flex', gap: '6px' }}>
+          <div id="dashboard-spotlight-controls">
+            <div id="dashboard-horizon-buttons">
               {HORIZON_OPTIONS.map((opt) => {
                 const isActive = forecastHorizon === opt.days;
                 return (
                   <button
                     key={opt.days}
+                    id={`dashboard-horizon-${opt.days}d-btn`}
+                    className={`dashboard-horizon-btn${isActive ? ' is-active' : ''}`}
                     type="button"
                     disabled={isLoadingSpotlight}
                     onClick={() => handleHorizonChange(opt.days)}
-                    style={{
-                      padding: '5px 10px',
-                      fontSize: '12px',
-                      fontWeight: 'bold',
-                      borderRadius: '6px',
-                      border: isActive ? '1px solid #0066cc' : '1px solid #cbd5e1',
-                      background: isActive ? '#0066cc' : 'white',
-                      color: isActive ? 'white' : '#334155',
-                      cursor: 'pointer'
-                    }}
                   >
                     {opt.label}
                   </button>
@@ -346,14 +280,14 @@ export default function Dashboard({ onNavigate }) {
             </div>
 
             {!isLoadingSpotlight && !spotlightError && (
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <div id="dashboard-spotlight-stats">
                 {spotlightTotal !== null && (
-                  <span style={{ fontSize: '11px', background: '#f1f5f9', color: '#1e293b', padding: '3px 8px', borderRadius: '12px', fontWeight: 'bold' }}>
+                  <span id="dashboard-spotlight-total-badge">
                     Total: {spotlightTotal} units
                   </span>
                 )}
                 {spotlightMAE !== null && (
-                  <span style={{ fontSize: '11px', background: '#e0f2fe', color: '#0369a1', padding: '3px 8px', borderRadius: '12px', fontWeight: 'bold' }}>
+                  <span id="dashboard-spotlight-mae-badge">
                     Avg. Error: ±{spotlightMAE}/day
                   </span>
                 )}
@@ -362,29 +296,24 @@ export default function Dashboard({ onNavigate }) {
           </div>
 
           {/* Accuracy / Reliability Notice */}
-          <div style={{
-            background: activeHorizon.bg,
-            border: `1px solid ${activeHorizon.border}`,
-            color: activeHorizon.text,
-            padding: '8px 10px',
-            borderRadius: '6px',
-            fontSize: '11px',
-            lineHeight: '1.4'
-          }}>
+          <div
+            id="dashboard-horizon-notice"
+            className={`dashboard-horizon-notice dashboard-horizon-notice--${activeHorizon.days}`}
+          >
             <strong>{activeHorizon.label} — {activeHorizon.confidence}:</strong> {activeHorizon.notice}
           </div>
 
           {/* Forecast Line Chart */}
           {isLoadingSpotlight ? (
-            <p style={{ color: '#64748b', fontSize: '14px', padding: '55px 0', textAlign: 'center', margin: 0 }}>
+            <p id="dashboard-spotlight-loading">
               Loading {activeHorizon.label} ML forecast...
             </p>
           ) : spotlightError || spotlightForecast.length === 0 ? (
-            <p style={{ color: '#991b1b', fontSize: '13px', padding: '40px 0', textAlign: 'center', margin: 0 }}>
+            <p id="dashboard-spotlight-error">
               Could not reach the ML backend on port 8000. Start FastAPI to view live forecasts.
             </p>
           ) : (
-            <div style={{ height: '210px', width: '100%' }}>
+            <div id="dashboard-spotlight-chart">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={spotlightForecast}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -399,23 +328,15 @@ export default function Dashboard({ onNavigate }) {
         </div>
 
         {/* Right: Inventory by Category Bar Chart */}
-        <div style={{
-          background: 'white',
-          padding: '20px',
-          borderRadius: '8px',
-          border: '1px solid #e2e8f0',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px'
-        }}>
-          <div>
-            <h3 style={{ margin: 0, color: '#0f172a' }}>Inventory Stock by Category</h3>
-            <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#64748b' }}>
+        <div id="dashboard-category-card" className="dashboard-chart-card">
+          <div id="dashboard-category-heading">
+            <h3 id="dashboard-category-title" className="dashboard-section-title">Inventory Stock by Category</h3>
+            <p id="dashboard-category-subtitle" className="dashboard-section-subtitle">
               Total live units currently on hand across each product category
             </p>
           </div>
 
-          <div style={{ height: '300px', width: '100%' }}>
+          <div id="dashboard-category-chart">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={categoryChartData} margin={{ top: 10, right: 10, left: 0, bottom: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -433,89 +354,57 @@ export default function Dashboard({ onNavigate }) {
       </div>
 
       {/* Row 3: Random Inventory Snapshot */}
-      <div style={{ background: 'white', padding: '20px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '10px',
-          marginBottom: '14px'
-        }}>
-          <div>
-            <h3 style={{ margin: 0, color: '#0f172a' }}>Inventory Snapshot</h3>
-            <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#64748b' }}>
+      <div id="dashboard-snapshot-card">
+        <div id="dashboard-snapshot-header">
+          <div id="dashboard-snapshot-heading">
+            <h3 id="dashboard-snapshot-title" className="dashboard-section-title">Inventory Snapshot</h3>
+            <p id="dashboard-snapshot-subtitle" className="dashboard-section-subtitle">
               Showing 6 random items from your catalog
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div id="dashboard-snapshot-actions">
             <button
+              id="dashboard-shuffle-btn"
               type="button"
               onClick={() => pickRandomItems(products)}
-              style={{
-                padding: '7px 12px',
-                background: 'white',
-                color: '#334155',
-                border: '1px solid #cbd5e1',
-                borderRadius: '6px',
-                fontSize: '12px',
-                cursor: 'pointer'
-              }}
             >
               Shuffle Items
             </button>
             <button
+              id="dashboard-view-inventory-btn"
               type="button"
               onClick={() => onNavigate?.('inventory')}
-              style={{
-                padding: '7px 14px',
-                background: '#0f172a',
-                color: 'white',
-                border: 'none',
-                borderRadius: '6px',
-                fontSize: '12px',
-                fontWeight: 'bold',
-                cursor: 'pointer'
-              }}
             >
               View Full Inventory ({products.length}) →
             </button>
           </div>
         </div>
 
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
+        <table id="dashboard-snapshot-table">
           <thead>
-            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-              <th style={{ padding: '10px 12px', color: '#475569' }}>Product</th>
-              <th style={{ padding: '10px 12px', color: '#475569' }}>Category</th>
-              <th style={{ padding: '10px 12px', color: '#475569' }}>Selling Price</th>
-              <th style={{ padding: '10px 12px', color: '#475569' }}>Stock</th>
-              <th style={{ padding: '10px 12px', color: '#475569' }}>Status</th>
+            <tr id="dashboard-snapshot-thead-row">
+              <th className="dashboard-snapshot-th">Product</th>
+              <th className="dashboard-snapshot-th">Category</th>
+              <th className="dashboard-snapshot-th">Selling Price</th>
+              <th className="dashboard-snapshot-th">Stock</th>
+              <th className="dashboard-snapshot-th">Status</th>
             </tr>
           </thead>
           <tbody>
             {randomItems.map((p) => {
               const isLow = p.current_stock < p.reorder_level;
               return (
-                <tr key={p.product_id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '10px 12px', fontWeight: 500, color: '#0f172a' }}>{p.product_name}</td>
-                  <td style={{ padding: '10px 12px', color: '#64748b', fontSize: '13px' }}>
+                <tr key={p.product_id} className="dashboard-snapshot-row">
+                  <td className="dashboard-snapshot-cell dashboard-snapshot-name">{p.product_name}</td>
+                  <td className="dashboard-snapshot-cell dashboard-snapshot-category">
                     {p.Category?.category_name || '—'}
                   </td>
-                  <td style={{ padding: '10px 12px', fontWeight: 'bold' }}>RM {Number(p.product_price).toFixed(2)}</td>
-                  <td style={{ padding: '10px 12px', fontWeight: 'bold', color: isLow ? '#dc2626' : '#16a34a' }}>
+                  <td className="dashboard-snapshot-cell dashboard-snapshot-price">RM {Number(p.product_price).toFixed(2)}</td>
+                  <td className={`dashboard-snapshot-cell dashboard-snapshot-stock ${isLow ? 'is-low' : 'is-ok'}`}>
                     {p.current_stock}
                   </td>
-                  <td style={{ padding: '10px 12px' }}>
-                    <span style={{
-                      padding: '3px 9px',
-                      borderRadius: '12px',
-                      fontSize: '11px',
-                      fontWeight: 'bold',
-                      background: isLow ? '#fef2f2' : '#f0fdf4',
-                      color: isLow ? '#b91c1c' : '#15803d',
-                      border: `1px solid ${isLow ? '#fecaca' : '#bbf7d0'}`
-                    }}>
+                  <td className="dashboard-snapshot-cell">
+                    <span className={`dashboard-status-badge ${isLow ? 'is-low' : 'is-ok'}`}>
                       {isLow ? 'LOW STOCK' : 'OK'}
                     </span>
                   </td>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from './supabase';
+import './Inventory.css';
 
 export default function Inventory({ onNavigate }) {
   const [products, setProducts] = useState([]);
@@ -206,45 +207,26 @@ export default function Inventory({ onNavigate }) {
 
   if (isLoading) {
     return (
-      <div style={{ background: 'white', padding: '24px', borderRadius: '8px', border: '1px solid #e2e8f0', color: '#64748b' }}>
+      <div id="inventory-loading">
         Loading master inventory...
       </div>
     );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div id="inventory-page">
       {/* Header + Add New Item Button */}
-      <div style={{
-        background: 'white',
-        padding: '20px 24px',
-        borderRadius: '8px',
-        border: '1px solid #e2e8f0',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '12px'
-      }}>
-        <div>
-          <h2 style={{ margin: '0 0 4px 0', color: '#0f172a' }}>Master Inventory</h2>
-          <p style={{ margin: 0, fontSize: '14px', color: '#64748b' }}>
+      <div id="inventory-header-card">
+        <div id="inventory-header-info">
+          <h2 id="inventory-title">Master Inventory</h2>
+          <p id="inventory-subtitle">
             Manage all {products.length} store products, add new items, and restock inventory with automatic category markup.
           </p>
         </div>
         <button
+          id="inventory-add-item-btn"
           type="button"
           onClick={openAddModal}
-          style={{
-            padding: '10px 16px',
-            background: '#4f46e5',
-            color: 'white',
-            border: 'none',
-            borderRadius: '6px',
-            fontWeight: 'bold',
-            fontSize: '14px',
-            cursor: 'pointer'
-          }}
         >
           + Add New Item
         </button>
@@ -252,22 +234,15 @@ export default function Inventory({ onNavigate }) {
 
       {/* Feedback Banner */}
       {statusMessage && (
-        <div style={{
-          padding: '12px 16px',
-          borderRadius: '8px',
-          fontSize: '14px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: statusMessage.type === 'success' ? '#f0fdf4' : '#fef2f2',
-          border: `1px solid ${statusMessage.type === 'success' ? '#86efac' : '#f87171'}`,
-          color: statusMessage.type === 'success' ? '#166534' : '#991b1b'
-        }}>
-          <span>{statusMessage.text}</span>
+        <div
+          id="inventory-status-banner"
+          className={`inventory-status-banner is-${statusMessage.type}`}
+        >
+          <span id="inventory-status-text">{statusMessage.text}</span>
           <button
+            id="inventory-status-close-btn"
             type="button"
             onClick={() => setStatusMessage(null)}
-            style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: '16px' }}
           >
             ✕
           </button>
@@ -275,43 +250,20 @@ export default function Inventory({ onNavigate }) {
       )}
 
       {/* Search & Filter Toolbar */}
-      <div style={{
-        background: 'white',
-        padding: '16px 20px',
-        borderRadius: '8px',
-        border: '1px solid #e2e8f0',
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '12px',
-        alignItems: 'center',
-        justifyContent: 'space-between'
-      }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', flex: 1, minWidth: '260px' }}>
+      <div id="inventory-toolbar">
+        <div id="inventory-filters">
           <input
+            id="inventory-search-input"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search product name..."
-            style={{
-              flex: 1,
-              minWidth: '200px',
-              padding: '9px 12px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              fontSize: '14px'
-            }}
           />
 
           <select
+            id="inventory-category-select"
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            style={{
-              padding: '9px 12px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              fontSize: '14px',
-              background: 'white'
-            }}
           >
             <option value="ALL">All Categories</option>
             {categories.map((cat) => (
@@ -322,46 +274,38 @@ export default function Inventory({ onNavigate }) {
           </select>
 
           <button
+            id="inventory-low-stock-filter-btn"
+            className={lowStockOnly ? 'is-active' : ''}
             type="button"
             onClick={() => setLowStockOnly(!lowStockOnly)}
-            style={{
-              padding: '9px 14px',
-              borderRadius: '6px',
-              fontSize: '13px',
-              fontWeight: 'bold',
-              cursor: 'pointer',
-              border: lowStockOnly ? '1px solid #dc2626' : '1px solid #cbd5e1',
-              background: lowStockOnly ? '#fef2f2' : 'white',
-              color: lowStockOnly ? '#b91c1c' : '#334155'
-            }}
           >
             Low Stock Only ({lowStockCount})
           </button>
         </div>
 
-        <div style={{ fontSize: '13px', color: '#64748b' }}>
+        <div id="inventory-count">
           Showing <strong>{filteredProducts.length}</strong> of {products.length} items
         </div>
       </div>
 
       {/* Products Table */}
-      <div style={{ background: 'white', borderRadius: '8px', border: '1px solid #e2e8f0', overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
+      <div id="inventory-table-card">
+        <table id="inventory-table">
           <thead>
-            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-              <th style={{ padding: '12px 16px', color: '#475569' }}>Product</th>
-              <th style={{ padding: '12px 16px', color: '#475569' }}>Category</th>
-              <th style={{ padding: '12px 16px', color: '#475569' }}>Cost Price</th>
-              <th style={{ padding: '12px 16px', color: '#475569' }}>Selling Price</th>
-              <th style={{ padding: '12px 16px', color: '#475569' }}>Stock</th>
-              <th style={{ padding: '12px 16px', color: '#475569' }}>Status</th>
-              <th style={{ padding: '12px 16px', color: '#475569' }}>Actions</th>
+            <tr id="inventory-thead-row">
+              <th className="inventory-th">Product</th>
+              <th className="inventory-th">Category</th>
+              <th className="inventory-th">Cost Price</th>
+              <th className="inventory-th">Selling Price</th>
+              <th className="inventory-th">Stock</th>
+              <th className="inventory-th">Status</th>
+              <th className="inventory-th">Actions</th>
             </tr>
           </thead>
           <tbody>
             {filteredProducts.length === 0 ? (
-              <tr>
-                <td colSpan={7} style={{ padding: '30px', textAlign: 'center', color: '#64748b' }}>
+              <tr id="inventory-empty-row">
+                <td id="inventory-empty-cell" colSpan={7}>
                   No products match your current search or filter.
                 </td>
               </tr>
@@ -369,74 +313,48 @@ export default function Inventory({ onNavigate }) {
               filteredProducts.map((p) => {
                 const isLow = p.current_stock < p.reorder_level;
                 return (
-                  <tr key={p.product_id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '12px 16px', fontWeight: 600, color: '#0f172a' }}>
+                  <tr key={p.product_id} className="inventory-row">
+                    <td className="inventory-cell inventory-cell-name">
                       {p.product_name}
                     </td>
-                    <td style={{ padding: '12px 16px', color: '#64748b', fontSize: '13px' }}>
+                    <td className="inventory-cell inventory-cell-category">
                       {p.Category?.category_name || '—'}
                       {p.Category?.markup_percent !== undefined && (
-                        <span style={{ marginLeft: '6px', fontSize: '11px', color: '#4f46e5' }}>
+                        <span className="inventory-markup-hint">
                           ({p.Category.markup_percent}%)
                         </span>
                       )}
                     </td>
-                    <td style={{ padding: '12px 16px', color: '#334155' }}>
+                    <td className="inventory-cell inventory-cell-cost">
                       RM {Number(p.cost_price).toFixed(2)}
                     </td>
-                    <td style={{ padding: '12px 16px', fontWeight: 'bold', color: '#0f172a' }}>
+                    <td className="inventory-cell inventory-cell-price">
                       RM {Number(p.product_price).toFixed(2)}
                     </td>
-                    <td style={{ padding: '12px 16px', fontWeight: 'bold', color: isLow ? '#dc2626' : '#16a34a' }}>
+                    <td className={`inventory-cell inventory-cell-stock ${isLow ? 'is-low' : 'is-ok'}`}>
                       {p.current_stock}
-                      <span style={{ fontSize: '11px', fontWeight: 'normal', color: '#94a3b8', marginLeft: '4px' }}>
+                      <span className="inventory-reorder-hint">
                         / min {p.reorder_level}
                       </span>
                     </td>
-                    <td style={{ padding: '12px 16px' }}>
-                      <span style={{
-                        padding: '3px 9px',
-                        borderRadius: '12px',
-                        fontSize: '11px',
-                        fontWeight: 'bold',
-                        background: isLow ? '#fef2f2' : '#f0fdf4',
-                        color: isLow ? '#b91c1c' : '#15803d',
-                        border: `1px solid ${isLow ? '#fecaca' : '#bbf7d0'}`
-                      }}>
+                    <td className="inventory-cell">
+                      <span className={`inventory-status-badge ${isLow ? 'is-low' : 'is-ok'}`}>
                         {isLow ? 'LOW STOCK' : 'OK'}
                       </span>
                     </td>
-                    <td style={{ padding: '12px 16px' }}>
-                      <div style={{ display: 'flex', gap: '8px' }}>
+                    <td className="inventory-cell">
+                      <div className="inventory-row-actions">
                         <button
                           type="button"
+                          className="inventory-restock-btn"
                           onClick={() => openRestockModal(p)}
-                          style={{
-                            padding: '6px 12px',
-                            background: 'white',
-                            color: '#0f172a',
-                            border: '1px solid #cbd5e1',
-                            borderRadius: '6px',
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            cursor: 'pointer'
-                          }}
                         >
                           Restock
                         </button>
                         <button
                           type="button"
+                          className="inventory-forecast-btn"
                           onClick={() => onNavigate?.('forecast', p.product_name)}
-                          style={{
-                            padding: '6px 12px',
-                            background: '#0066cc',
-                            color: 'white',
-                            border: 'none',
-                            borderRadius: '6px',
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            cursor: 'pointer'
-                          }}
                         >
                           Forecast
                         </button>
@@ -453,53 +371,41 @@ export default function Inventory({ onNavigate }) {
       {/* ADD NEW ITEM MODAL */}
       {isAddModalOpen && (
         <div
+          id="inventory-add-modal-backdrop"
+          className="inventory-modal-backdrop"
           onClick={() => !isSubmitting && setIsAddModalOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: '16px',
-            zIndex: 500
-          }}
         >
           <div
+            id="inventory-add-modal"
+            className="inventory-modal"
             onClick={(e) => e.stopPropagation()}
-            style={{
-              background: 'white',
-              borderRadius: '10px',
-              width: '100%',
-              maxWidth: '460px',
-              padding: '24px',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.2)'
-            }}
           >
-            <h3 style={{ margin: '0 0 16px 0', color: '#0f172a' }}>Add New Product</h3>
-            <form onSubmit={handleAddSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '5px', color: '#334155' }}>
+            <h3 id="inventory-add-modal-title">Add New Product</h3>
+            <form id="inventory-add-form" className="inventory-modal-form" onSubmit={handleAddSubmit}>
+              <div id="inventory-add-name-group">
+                <label htmlFor="inventory-add-name-input" className="inventory-field-label">
                   Product Name
                 </label>
                 <input
+                  id="inventory-add-name-input"
+                  className="inventory-field-input"
                   type="text"
                   required
                   value={newItem.product_name}
                   onChange={(e) => setNewItem({ ...newItem, product_name: e.target.value })}
                   placeholder="e.g. Organic Oat Milk 1L"
-                  style={{ width: '100%', padding: '9px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
                 />
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '5px', color: '#334155' }}>
+              <div id="inventory-add-category-group">
+                <label htmlFor="inventory-add-category-select" className="inventory-field-label">
                   Category
                 </label>
                 <select
+                  id="inventory-add-category-select"
+                  className="inventory-field-select"
                   value={newItem.category_id}
                   onChange={(e) => setNewItem({ ...newItem, category_id: e.target.value })}
-                  style={{ width: '100%', padding: '9px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', background: 'white', boxSizing: 'border-box' }}
                 >
                   {categories.map((cat) => (
                     <option key={cat.category_id} value={cat.category_id}>
@@ -509,11 +415,13 @@ export default function Inventory({ onNavigate }) {
                 </select>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '5px', color: '#334155' }}>
+              <div id="inventory-add-cost-group">
+                <label htmlFor="inventory-add-cost-input" className="inventory-field-label">
                   Supplier Cost Price (RM)
                 </label>
                 <input
+                  id="inventory-add-cost-input"
+                  className="inventory-field-input"
                   type="number"
                   step="0.01"
                   min="0.01"
@@ -521,65 +429,60 @@ export default function Inventory({ onNavigate }) {
                   value={newItem.cost_price}
                   onChange={(e) => setNewItem({ ...newItem, cost_price: e.target.value })}
                   placeholder="e.g. 8.50"
-                  style={{ width: '100%', padding: '9px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '5px', color: '#334155' }}>
+              <div id="inventory-add-stock-grid">
+                <div id="inventory-add-stock-group">
+                  <label htmlFor="inventory-add-stock-input" className="inventory-field-label">
                     Initial Stock
                   </label>
                   <input
+                    id="inventory-add-stock-input"
+                    className="inventory-field-input"
                     type="number"
                     min="0"
                     required
                     value={newItem.current_stock}
                     onChange={(e) => setNewItem({ ...newItem, current_stock: e.target.value })}
-                    style={{ width: '100%', padding: '9px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
                   />
                 </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '5px', color: '#334155' }}>
+                <div id="inventory-add-reorder-group">
+                  <label htmlFor="inventory-add-reorder-input" className="inventory-field-label">
                     Reorder Level
                   </label>
                   <input
+                    id="inventory-add-reorder-input"
+                    className="inventory-field-input"
                     type="number"
                     min="0"
                     required
                     value={newItem.reorder_level}
                     onChange={(e) => setNewItem({ ...newItem, reorder_level: e.target.value })}
-                    style={{ width: '100%', padding: '9px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
                   />
                 </div>
               </div>
 
               {/* Auto-Markup Preview */}
-              <div style={{
-                background: '#eef2ff',
-                border: '1px solid #c7d2fe',
-                borderRadius: '6px',
-                padding: '10px 12px',
-                fontSize: '13px',
-                color: '#3730a3'
-              }}>
+              <div id="inventory-add-markup-preview">
                 Auto-calculated Selling Price ({newItemMarkup}% markup):{' '}
                 <strong>{newItemPreviewPrice ? `RM ${newItemPreviewPrice}` : 'Enter cost price'}</strong>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
+              <div id="inventory-add-modal-actions" className="inventory-modal-actions">
                 <button
+                  id="inventory-add-cancel-btn"
+                  className="inventory-modal-cancel-btn"
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => setIsAddModalOpen(false)}
-                  style={{ padding: '9px 14px', background: 'white', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer' }}
                 >
                   Cancel
                 </button>
                 <button
+                  id="inventory-add-submit-btn"
                   type="submit"
                   disabled={isSubmitting}
-                  style={{ padding: '9px 16px', background: '#4f46e5', color: 'white', border: 'none', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer' }}
                 >
                   {isSubmitting ? 'Saving...' : 'Add Product'}
                 </button>
@@ -592,105 +495,84 @@ export default function Inventory({ onNavigate }) {
       {/* RESTOCK MODAL */}
       {restockProduct && (
         <div
+          id="inventory-restock-modal-backdrop"
+          className="inventory-modal-backdrop"
           onClick={() => !isSubmitting && setRestockProduct(null)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: '16px',
-            zIndex: 500
-          }}
         >
           <div
+            id="inventory-restock-modal"
+            className="inventory-modal"
             onClick={(e) => e.stopPropagation()}
-            style={{
-              background: 'white',
-              borderRadius: '10px',
-              width: '100%',
-              maxWidth: '440px',
-              padding: '24px',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.2)'
-            }}
           >
-            <h3 style={{ margin: '0 0 4px 0', color: '#0f172a' }}>Restock Product</h3>
-            <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: '#64748b' }}>
+            <h3 id="inventory-restock-modal-title">Restock Product</h3>
+            <p id="inventory-restock-modal-subtitle">
               {restockProduct.product_name} ({restockProduct.Category?.category_name})
             </p>
 
-            <form onSubmit={handleRestockSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '5px', color: '#334155' }}>
+            <form id="inventory-restock-form" className="inventory-modal-form" onSubmit={handleRestockSubmit}>
+              <div id="inventory-restock-cost-group">
+                <label htmlFor="inventory-restock-cost-input" className="inventory-field-label">
                   New Supplier Cost (RM) — Current: RM {Number(restockProduct.cost_price).toFixed(2)}
                 </label>
                 <input
+                  id="inventory-restock-cost-input"
+                  className="inventory-field-input"
                   type="number"
                   step="0.01"
                   min="0.01"
                   required
                   value={restockCost}
                   onChange={(e) => setRestockCost(e.target.value)}
-                  style={{ width: '100%', padding: '9px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
                 />
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '5px', color: '#334155' }}>
+              <div id="inventory-restock-qty-group">
+                <label htmlFor="inventory-restock-qty-input" className="inventory-field-label">
                   Quantity Receiving (Units)
                 </label>
                 <input
+                  id="inventory-restock-qty-input"
+                  className="inventory-field-input"
                   type="number"
                   min="1"
                   required
                   value={restockQty}
                   onChange={(e) => setRestockQty(e.target.value)}
-                  style={{ width: '100%', padding: '9px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
                 />
               </div>
 
               {/* Live Restock & Markup Preview */}
-              <div style={{
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '6px',
-                padding: '12px',
-                fontSize: '13px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '6px',
-                color: '#334155'
-              }}>
-                <div>
+              <div id="inventory-restock-preview">
+                <div id="inventory-restock-preview-stock-row">
                   Stock Level: <strong>{restockProduct.current_stock}</strong> →{' '}
-                  <strong style={{ color: '#16a34a' }}>
+                  <strong id="inventory-restock-preview-stock">
                     {!isNaN(parsedRestockQty) && parsedRestockQty > 0
                       ? restockProduct.current_stock + parsedRestockQty
                       : restockProduct.current_stock}
                   </strong>
                 </div>
-                <div>
+                <div id="inventory-restock-preview-price-row">
                   Selling Price ({restockMarkup}% markup): <strong>RM {Number(restockProduct.product_price).toFixed(2)}</strong> →{' '}
-                  <strong style={{ color: '#4f46e5' }}>
+                  <strong id="inventory-restock-preview-price">
                     {restockPreviewPrice ? `RM ${restockPreviewPrice}` : '—'}
                   </strong>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
+              <div id="inventory-restock-modal-actions" className="inventory-modal-actions">
                 <button
+                  id="inventory-restock-cancel-btn"
+                  className="inventory-modal-cancel-btn"
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => setRestockProduct(null)}
-                  style={{ padding: '9px 14px', background: 'white', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer' }}
                 >
                   Cancel
                 </button>
                 <button
+                  id="inventory-restock-submit-btn"
                   type="submit"
                   disabled={isSubmitting}
-                  style={{ padding: '9px 16px', background: '#16a34a', color: 'white', border: 'none', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer' }}
                 >
                   {isSubmitting ? 'Updating...' : 'Confirm Restock'}
                 </button>

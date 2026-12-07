@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from './supabase';
+import './Settings.css';
 
 const DEFAULT_PREFS = {
   defaultHorizon: 7,
@@ -123,32 +124,22 @@ export default function Settings({ session, role, theme, onThemeChange }) {
     setStatusMessage({ type: 'success', text: 'System preferences saved.' });
   }
 
-  const cardStyle = {
-    background: 'var(--bg-card)',
-    padding: '22px 24px',
-    borderRadius: '8px',
-    border: '1px solid var(--border-color)',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '16px'
-  };
-
   if (isLoading) {
     return (
-      <div style={cardStyle}>
-        <span style={{ color: 'var(--text-muted)' }}>Loading settings...</span>
+      <div id="settings-loading" className="settings-card">
+        <span id="settings-loading-text">Loading settings...</span>
       </div>
     );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', maxWidth: '920px' }}>
+    <div id="settings-page">
 
       {/* Header */}
-      <div style={cardStyle}>
-        <div>
-          <h2 style={{ margin: '0 0 4px 0', color: 'var(--text-primary)' }}>System Settings</h2>
-          <p style={{ margin: 0, fontSize: '14px', color: 'var(--text-muted)' }}>
+      <div id="settings-header-card" className="settings-card">
+        <div id="settings-header-info">
+          <h2 id="settings-title">System Settings</h2>
+          <p id="settings-subtitle">
             Manage your account credentials, switch between light and dark mode, and configure store preferences.
           </p>
         </div>
@@ -156,22 +147,15 @@ export default function Settings({ session, role, theme, onThemeChange }) {
 
       {/* Feedback Banner */}
       {statusMessage && (
-        <div style={{
-          padding: '12px 16px',
-          borderRadius: '8px',
-          fontSize: '14px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: statusMessage.type === 'success' ? '#f0fdf4' : '#fef2f2',
-          border: `1px solid ${statusMessage.type === 'success' ? '#86efac' : '#f87171'}`,
-          color: statusMessage.type === 'success' ? '#166534' : '#991b1b'
-        }}>
-          <span>{statusMessage.text}</span>
+        <div
+          id="settings-status-banner"
+          className={`settings-status-banner is-${statusMessage.type}`}
+        >
+          <span id="settings-status-text">{statusMessage.text}</span>
           <button
+            id="settings-status-close-btn"
             type="button"
             onClick={() => setStatusMessage(null)}
-            style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: '16px' }}
           >
             ✕
           </button>
@@ -179,15 +163,15 @@ export default function Settings({ session, role, theme, onThemeChange }) {
       )}
 
       {/* Section 1: Appearance (Light / Dark Mode) */}
-      <div style={cardStyle}>
-        <div>
-          <h3 style={{ margin: '0 0 4px 0', color: 'var(--text-primary)' }}>Appearance</h3>
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>
+      <div id="settings-appearance-card" className="settings-card">
+        <div id="settings-appearance-heading">
+          <h3 id="settings-appearance-title" className="settings-section-title">Appearance</h3>
+          <p id="settings-appearance-subtitle" className="settings-section-subtitle">
             Choose how StashCast looks on this device. Your preference is saved automatically.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+        <div id="settings-theme-options">
           {[
             { id: 'light', label: '☀️ Light Mode', desc: 'Clean bright workspace' },
             { id: 'dark', label: '🌙 Dark Mode', desc: 'Reduced glare for low-light use' }
@@ -196,21 +180,13 @@ export default function Settings({ session, role, theme, onThemeChange }) {
             return (
               <button
                 key={opt.id}
+                id={`settings-theme-${opt.id}-btn`}
+                className={`settings-theme-option${isActive ? ' is-active' : ''}`}
                 type="button"
                 onClick={() => onThemeChange(opt.id)}
-                style={{
-                  flex: '1 1 200px',
-                  textAlign: 'left',
-                  padding: '14px 16px',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  border: isActive ? '2px solid #4f46e5' : '1px solid var(--border-color)',
-                  background: isActive ? (theme === 'dark' ? '#312e81' : '#eef2ff') : 'var(--bg-subtle)',
-                  color: 'var(--text-primary)'
-                }}
               >
-                <div style={{ fontWeight: 'bold', fontSize: '14px' }}>{opt.label}</div>
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>{opt.desc}</div>
+                <div className="settings-theme-label">{opt.label}</div>
+                <div className="settings-theme-desc">{opt.desc}</div>
               </button>
             );
           })}
@@ -218,130 +194,89 @@ export default function Settings({ session, role, theme, onThemeChange }) {
       </div>
 
       {/* Section 2: Account Management */}
-      <div style={cardStyle}>
-        <div>
-          <h3 style={{ margin: '0 0 4px 0', color: 'var(--text-primary)' }}>Account Management</h3>
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>
+      <div id="settings-account-card" className="settings-card">
+        <div id="settings-account-heading">
+          <h3 id="settings-account-title" className="settings-section-title">Account Management</h3>
+          <p id="settings-account-subtitle" className="settings-section-subtitle">
             Signed in as <strong>{session?.user?.email}</strong> ({role})
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
+        <div id="settings-account-forms-grid">
           {/* Update Display Name */}
-          <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>Profile Details</div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+          <form id="settings-profile-form" className="settings-form" onSubmit={handleSaveProfile}>
+            <div className="settings-form-heading">Profile Details</div>
+            <div id="settings-display-name-group">
+              <label htmlFor="settings-display-name-input" className="settings-field-label">
                 Display Name
               </label>
               <input
+                id="settings-display-name-input"
+                className="settings-input"
                 type="text"
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '9px 10px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-color)',
-                  boxSizing: 'border-box'
-                }}
               />
             </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+            <div id="settings-email-group">
+              <label htmlFor="settings-email-input" className="settings-field-label">
                 Email Address (Read-only)
               </label>
               <input
+                id="settings-email-input"
+                className="settings-input is-readonly"
                 type="email"
                 disabled
                 value={session?.user?.email || ''}
-                style={{
-                  width: '100%',
-                  padding: '9px 10px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-color)',
-                  opacity: 0.7,
-                  boxSizing: 'border-box'
-                }}
               />
             </div>
             <button
+              id="settings-save-name-btn"
               type="submit"
               disabled={isSavingProfile}
-              style={{
-                alignSelf: 'flex-start',
-                padding: '9px 16px',
-                background: '#4f46e5',
-                color: 'white',
-                border: 'none',
-                borderRadius: '6px',
-                fontWeight: 'bold',
-                fontSize: '13px',
-                cursor: 'pointer'
-              }}
             >
               {isSavingProfile ? 'Saving...' : 'Save Name'}
             </button>
           </form>
 
           {/* Change Password */}
-          <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>Change Password</div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+          <form id="settings-password-form" className="settings-form" onSubmit={handleChangePassword}>
+            <div className="settings-form-heading">Change Password</div>
+            <div id="settings-new-password-group">
+              <label htmlFor="settings-new-password-input" className="settings-field-label">
                 New Password
               </label>
               <input
+                id="settings-new-password-input"
+                className="settings-input"
                 type="password"
                 required
                 minLength={6}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Minimum 6 characters"
-                style={{
-                  width: '100%',
-                  padding: '9px 10px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-color)',
-                  boxSizing: 'border-box'
-                }}
               />
             </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+            <div id="settings-confirm-password-group">
+              <label htmlFor="settings-confirm-password-input" className="settings-field-label">
                 Confirm New Password
               </label>
               <input
+                id="settings-confirm-password-input"
+                className="settings-input"
                 type="password"
                 required
                 minLength={6}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter new password"
-                style={{
-                  width: '100%',
-                  padding: '9px 10px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-color)',
-                  boxSizing: 'border-box'
-                }}
               />
             </div>
             <button
+              id="settings-update-password-btn"
               type="submit"
               disabled={isUpdatingPassword}
-              style={{
-                alignSelf: 'flex-start',
-                padding: '9px 16px',
-                background: '#0f172a',
-                color: 'white',
-                border: '1px solid #334155',
-                borderRadius: '6px',
-                fontWeight: 'bold',
-                fontSize: '13px',
-                cursor: 'pointer'
-              }}
             >
               {isUpdatingPassword ? 'Updating...' : 'Update Password'}
             </button>
@@ -350,33 +285,26 @@ export default function Settings({ session, role, theme, onThemeChange }) {
 
         {/* Manager-Only Staff Directory */}
         {role === 'Manager' && staffList.length > 0 && (
-          <div style={{ marginTop: '8px', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
-            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '10px' }}>
+          <div id="settings-staff-section">
+            <div id="settings-staff-heading">
               Registered Store Accounts ({staffList.length})
             </div>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+            <div id="settings-staff-table-wrapper">
+              <table id="settings-staff-table">
                 <thead>
-                  <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
-                    <th style={{ padding: '8px 10px', color: 'var(--text-muted)' }}>Name</th>
-                    <th style={{ padding: '8px 10px', color: 'var(--text-muted)' }}>Email</th>
-                    <th style={{ padding: '8px 10px', color: 'var(--text-muted)' }}>Role</th>
+                  <tr id="settings-staff-thead-row">
+                    <th className="settings-staff-th">Name</th>
+                    <th className="settings-staff-th">Email</th>
+                    <th className="settings-staff-th">Role</th>
                   </tr>
                 </thead>
                 <tbody>
                   {staffList.map((s) => (
-                    <tr key={s.salesman_id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                      <td style={{ padding: '8px 10px', fontWeight: 500, color: 'var(--text-primary)' }}>{s.full_name}</td>
-                      <td style={{ padding: '8px 10px', color: 'var(--text-secondary)' }}>{s.email}</td>
-                      <td style={{ padding: '8px 10px' }}>
-                        <span style={{
-                          padding: '2px 8px',
-                          borderRadius: '10px',
-                          fontSize: '11px',
-                          fontWeight: 'bold',
-                          background: s.role === 'Manager' ? '#eef2ff' : '#f0fdf4',
-                          color: s.role === 'Manager' ? '#4338ca' : '#15803d'
-                        }}>
+                    <tr key={s.salesman_id} className="settings-staff-row">
+                      <td className="settings-staff-td settings-staff-name">{s.full_name}</td>
+                      <td className="settings-staff-td settings-staff-email">{s.email}</td>
+                      <td className="settings-staff-td">
+                        <span className={`settings-role-badge ${s.role === 'Manager' ? 'role-manager' : 'role-staff'}`}>
                           {s.role}
                         </span>
                       </td>
@@ -391,23 +319,24 @@ export default function Settings({ session, role, theme, onThemeChange }) {
 
       {/* Section 3: System Preferences (Manager Only) */}
       {role === 'Manager' && (
-        <div style={cardStyle}>
-          <div>
-            <h3 style={{ margin: '0 0 4px 0', color: 'var(--text-primary)' }}>Store & Forecast Preferences</h3>
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>
+        <div id="settings-prefs-card" className="settings-card">
+          <div id="settings-prefs-heading">
+            <h3 id="settings-prefs-title" className="settings-section-title">Store & Forecast Preferences</h3>
+            <p id="settings-prefs-subtitle" className="settings-section-subtitle">
               Configure default behavior for inventory thresholds and forecasting.
             </p>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '5px' }}>
+          <div id="settings-prefs-grid">
+            <div id="settings-default-horizon-group">
+              <label htmlFor="settings-default-horizon-select" className="settings-pref-label">
                 Default Forecast Horizon
               </label>
               <select
+                id="settings-default-horizon-select"
+                className="settings-select"
                 value={prefs.defaultHorizon}
                 onChange={(e) => handlePrefChange('defaultHorizon', Number(e.target.value))}
-                style={{ width: '100%', padding: '9px 10px', borderRadius: '6px', border: '1px solid var(--border-color)' }}
               >
                 <option value={7}>7 Days (Recommended for Restocking)</option>
                 <option value={28}>28 Days (Monthly Planning)</option>
@@ -415,29 +344,31 @@ export default function Settings({ session, role, theme, onThemeChange }) {
               </select>
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '5px' }}>
+            <div id="settings-default-reorder-group">
+              <label htmlFor="settings-default-reorder-input" className="settings-pref-label">
                 Default Reorder Level (Units)
               </label>
               <input
+                id="settings-default-reorder-input"
+                className="settings-input"
                 type="number"
                 min="5"
                 max="500"
                 value={prefs.defaultReorderLevel}
                 onChange={(e) => handlePrefChange('defaultReorderLevel', Number(e.target.value))}
-                style={{ width: '100%', padding: '9px 10px', borderRadius: '6px', border: '1px solid var(--border-color)', boxSizing: 'border-box' }}
               />
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '5px' }}>
+            <div id="settings-currency-group">
+              <label htmlFor="settings-currency-input" className="settings-pref-label">
                 Store Currency
               </label>
               <input
+                id="settings-currency-input"
+                className="settings-input is-readonly"
                 type="text"
                 disabled
                 value="MYR (RM) — Malaysia"
-                style={{ width: '100%', padding: '9px 10px', borderRadius: '6px', border: '1px solid var(--border-color)', opacity: 0.7, boxSizing: 'border-box' }}
               />
             </div>
           </div>

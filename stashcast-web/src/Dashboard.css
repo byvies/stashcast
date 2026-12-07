@@ -1,0 +1,374 @@
+#dashboard-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Low-stock alert banner */
+#dashboard-low-stock-banner {
+  background: #fef2f2;
+  border: 1px solid #f87171;
+  color: #991b1b;
+  padding: 12px 16px;
+  border-radius: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#dashboard-low-stock-text {
+  font-size: 14px;
+}
+
+#dashboard-review-stock-btn {
+  padding: 6px 12px;
+  background: #dc2626;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+/* Top KPI cards */
+#dashboard-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+}
+
+.dashboard-kpi-card {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  padding: 18px 20px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+}
+
+.dashboard-kpi-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.dashboard-kpi-value {
+  font-size: 26px;
+  font-weight: bold;
+  color: var(--text-primary);
+  margin-top: 6px;
+}
+
+#dashboard-kpi-low-stock-value.is-alert {
+  color: #dc2626;
+}
+
+#dashboard-kpi-low-stock-value.is-ok {
+  color: #16a34a;
+}
+
+#dashboard-kpi-restock-cost-amount {
+  color: #4f46e5;
+}
+
+.dashboard-kpi-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* Charts grid */
+#dashboard-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 20px;
+}
+
+.dashboard-chart-card {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  padding: 20px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dashboard-section-title {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.dashboard-section-subtitle {
+  margin: 4px 0 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Forecast spotlight card */
+#dashboard-spotlight-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#dashboard-open-forecast-btn {
+  padding: 7px 12px;
+  background: #0066cc;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+#dashboard-spotlight-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dashboard-choice-btn {
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 16px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-body);
+  cursor: pointer;
+}
+
+.dashboard-choice-btn.is-selected {
+  font-weight: bold;
+  border: 1px solid #4f46e5;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+#dashboard-spotlight-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#dashboard-horizon-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.dashboard-horizon-btn {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: bold;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-body);
+  cursor: pointer;
+}
+
+.dashboard-horizon-btn.is-active {
+  border: 1px solid #0066cc;
+  background: #0066cc;
+  color: white;
+}
+
+#dashboard-spotlight-stats {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#dashboard-spotlight-total-badge {
+  font-size: 11px;
+  background: var(--bg-muted);
+  color: var(--text-heading-alt);
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-weight: bold;
+}
+
+#dashboard-spotlight-mae-badge {
+  font-size: 11px;
+  background: #e0f2fe;
+  color: #0369a1;
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-weight: bold;
+}
+
+.dashboard-horizon-notice {
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.dashboard-horizon-notice--7 {
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  color: #166534;
+}
+
+.dashboard-horizon-notice--28 {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+}
+
+.dashboard-horizon-notice--84 {
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  color: #9a3412;
+}
+
+#dashboard-spotlight-loading {
+  color: var(--text-muted);
+  font-size: 14px;
+  padding: 55px 0;
+  text-align: center;
+  margin: 0;
+}
+
+#dashboard-spotlight-error {
+  color: #991b1b;
+  font-size: 13px;
+  padding: 40px 0;
+  text-align: center;
+  margin: 0;
+}
+
+#dashboard-spotlight-chart {
+  height: 210px;
+  width: 100%;
+}
+
+/* Category bar chart card */
+#dashboard-category-chart {
+  height: 300px;
+  width: 100%;
+}
+
+/* Random inventory snapshot card */
+#dashboard-snapshot-card {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  padding: 20px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+}
+
+#dashboard-snapshot-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+#dashboard-snapshot-actions {
+  display: flex;
+  gap: 8px;
+}
+
+#dashboard-shuffle-btn {
+  padding: 7px 12px;
+  background: var(--bg-card);
+  color: var(--text-body);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#dashboard-view-inventory-btn {
+  padding: 7px 14px;
+  background: #0f172a;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+#dashboard-snapshot-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+
+#dashboard-snapshot-thead-row {
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.dashboard-snapshot-th {
+  padding: 10px 12px;
+  color: var(--text-secondary);
+}
+
+.dashboard-snapshot-row {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dashboard-snapshot-cell {
+  padding: 10px 12px;
+}
+
+.dashboard-snapshot-name {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.dashboard-snapshot-category {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.dashboard-snapshot-price {
+  font-weight: bold;
+}
+
+.dashboard-snapshot-stock {
+  font-weight: bold;
+}
+
+.dashboard-snapshot-stock.is-low {
+  color: #dc2626;
+}
+
+.dashboard-snapshot-stock.is-ok {
+  color: #16a34a;
+}
+
+.dashboard-status-badge {
+  padding: 3px 9px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.dashboard-status-badge.is-low {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.dashboard-status-badge.is-ok {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}

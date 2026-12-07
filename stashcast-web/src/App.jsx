@@ -9,6 +9,7 @@ import POS from './POS';
 import Settings from './Settings';
 import Login from './Login';
 import FloatingAI from './FloatingAI';
+import './App.css';
 
 const MANAGER_NAV = [
   { id: 'dashboard', label: 'Dashboard' },
@@ -27,6 +28,7 @@ const SALESMAN_NAV = [
 
 export default function App() {
   const [session, setSession] = useState(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [role, setRole] = useState(null);
   const [activePage, setActivePage] = useState('dashboard');
   const [forecastTarget, setForecastTarget] = useState(null);
@@ -36,47 +38,102 @@ export default function App() {
     return localStorage.getItem('stashcast_theme') || 'light';
   });
 
-  // Apply light/dark theme globally whenever it changes
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('stashcast_theme', theme);
   }, [theme]);
 
   useEffect(() => {
+    let isMounted = true;
+
     supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!isMounted) return;
       setSession(session);
-      if (session) fetchUserRole(session.user.email);
+      setIsAuthLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session) {
-        fetchUserRole(session.user.email);
-      } else {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!isMounted) return;
+
+      if (event === 'SIGNED_OUT' || !nextSession) {
+        setSession(null);
         setRole(null);
+        setForecastTarget(null);
         setIsSidebarOpen(false);
+        setActivePage('dashboard');
+        setIsAuthLoading(false);
+        return;
       }
+
+      setSession(nextSession);
+      setIsAuthLoading(false);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
-  async function fetchUserRole(email) {
-    const { data } = await supabase
-      .from('Salesman')
-      .select('role')
-      .eq('email', email)
-      .single();
+  useEffect(() => {
+    let isMounted = true;
+    const userEmail = session?.user?.email;
 
-    if (data) {
-      setRole(data.role);
-      setActivePage(data.role === 'Manager' ? 'dashboard' : 'pos');
+    if (!userEmail) {
+      setRole(null);
+      return;
     }
-  }
+
+    async function loadRole() {
+      const { data, error } = await supabase
+        .from('Salesman')
+        .select('role')
+        .eq('email', userEmail)
+        .single();
+
+      if (!isMounted) return;
+
+      if (error || !data) {
+        console.error('Role lookup failed:', error);
+        await handleLogout();
+        return;
+      }
+
+      setRole((prevRole) => {
+        if (prevRole !== data.role) {
+          setActivePage(data.role === 'Manager' ? 'dashboard' : 'pos');
+        }
+        return data.role;
+      });
+    }
+
+    loadRole();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [session?.user?.email]);
 
   async function handleLogout() {
     setIsSidebarOpen(false);
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch (err) {
+      console.error('Sign out error:', err);
+    } finally {
+      [localStorage, sessionStorage].forEach((store) => {
+        Object.keys(store).forEach((key) => {
+          if (key.startsWith('sb-') && key.endsWith('-auth-token')) {
+            store.removeItem(key);
+          }
+        });
+      });
+
+      setSession(null);
+      setRole(null);
+      setForecastTarget(null);
+      setActivePage('dashboard');
+    }
   }
 
   function navigateTo(pageId, productName = null) {
@@ -85,13 +142,21 @@ export default function App() {
     setIsSidebarOpen(false);
   }
 
+  if (isAuthLoading) {
+    return (
+      <div id="app-auth-loading" className="app-loading-screen">
+        Checking session...
+      </div>
+    );
+  }
+
   if (!session) {
     return <Login />;
   }
 
   if (!role) {
     return (
-      <div style={{ fontFamily: 'system-ui, sans-serif', padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
+      <div id="app-role-loading" className="app-loading-screen">
         Loading workspace...
       </div>
     );
@@ -101,76 +166,41 @@ export default function App() {
   const currentTitle = navItems.find((item) => item.id === activePage)?.label || 'StashCast';
 
   return (
-    <div style={{ fontFamily: 'system-ui, sans-serif', minHeight: '100vh', background: 'var(--bg-app)', color: 'var(--text-primary)' }}>
+    <div id="app-shell">
       {/* Top Header Bar */}
-      <header style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        padding: '14px 20px',
-        background: 'var(--bg-card)',
-        borderBottom: '1px solid var(--border-color)',
-        position: 'sticky',
-        top: 0,
-        zIndex: 100
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+      <header id="app-header">
+        <div id="app-header-left">
           <button
+            id="app-menu-btn"
             onClick={() => setIsSidebarOpen(true)}
             aria-label="Open menu"
-            style={{
-              background: 'var(--bg-card)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--border-color)',
-              borderRadius: '6px',
-              padding: '6px 10px',
-              fontSize: '18px',
-              cursor: 'pointer',
-              lineHeight: 1
-            }}
           >
             ☰
           </button>
-          <div>
-            <span style={{ fontWeight: 'bold', fontSize: '18px', color: 'var(--text-primary)' }}>StashCast</span>
-            <span style={{ margin: '0 8px', color: 'var(--border-color)' }}>|</span>
-            <span style={{ fontSize: '14px', color: 'var(--text-secondary)', fontWeight: 500 }}>{currentTitle}</span>
+          <div id="app-header-brand">
+            <span id="app-brand-name">StashCast</span>
+            <span id="app-brand-divider">|</span>
+            <span id="app-page-title">{currentTitle}</span>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div id="app-header-right">
           {/* Quick Theme Toggle Button */}
           <button
+            id="app-theme-toggle-btn"
             type="button"
             onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
             title="Toggle Light / Dark Mode"
-            style={{
-              cursor: 'pointer',
-              padding: '6px 10px',
-              background: 'var(--bg-subtle)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--border-color)',
-              borderRadius: '6px',
-              fontSize: '13px'
-            }}
           >
             {theme === 'light' ? '🌙' : '☀️'}
           </button>
 
-          <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Role: <strong style={{ color: 'var(--text-primary)' }}>{role}</strong>
+          <span id="app-role-label">
+            Role: <strong id="app-role-value">{role}</strong>
           </span>
           <button
+            id="app-header-logout-btn"
             onClick={handleLogout}
-            style={{
-              cursor: 'pointer',
-              padding: '6px 12px',
-              background: 'var(--bg-subtle)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--border-color)',
-              borderRadius: '6px',
-              fontSize: '13px'
-            }}
           >
             Logout
           </button>
@@ -180,71 +210,34 @@ export default function App() {
       {/* Slide-Out Burger Sidebar + Backdrop */}
       {isSidebarOpen && (
         <div
+          id="app-sidebar-backdrop"
           onClick={() => setIsSidebarOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.5)',
-            zIndex: 200
-          }}
         >
           <aside
+            id="app-sidebar"
             onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '260px',
-              height: '100%',
-              background: 'var(--bg-card)',
-              padding: '20px',
-              boxSizing: 'border-box',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              boxShadow: '4px 0 20px rgba(0, 0, 0, 0.25)'
-            }}
           >
-            <div>
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                paddingBottom: '16px',
-                marginBottom: '16px',
-                borderBottom: '1px solid var(--border-color)'
-              }}>
-                <strong style={{ fontSize: '18px', color: 'var(--text-primary)' }}>StashCast Menu</strong>
+            <div id="app-sidebar-top">
+              <div id="app-sidebar-header">
+                <strong id="app-sidebar-title">StashCast Menu</strong>
                 <button
+                  id="app-sidebar-close-btn"
                   onClick={() => setIsSidebarOpen(false)}
                   aria-label="Close menu"
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    fontSize: '18px',
-                    cursor: 'pointer',
-                    color: 'var(--text-muted)'
-                  }}
                 >
                   ✕
                 </button>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div id="app-sidebar-nav">
                 {navItems.map((item) => {
                   const isActive = activePage === item.id;
                   return (
                     <button
                       key={item.id}
+                      id={`app-nav-${item.id}`}
+                      className={`app-nav-item${isActive ? ' is-active' : ''}`}
                       onClick={() => navigateTo(item.id)}
-                      style={{
-                        textAlign: 'left',
-                        padding: '11px 14px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        cursor: 'pointer',
-                        fontSize: '14px',
-                        fontWeight: isActive ? 'bold' : 500,
-                        background: isActive ? (theme === 'dark' ? '#312e81' : '#eef2ff') : 'transparent',
-                        color: isActive ? (theme === 'dark' ? '#e0e7ff' : '#4338ca') : 'var(--text-secondary)'
-                      }}
                     >
                       {item.label}
                     </button>
@@ -253,23 +246,13 @@ export default function App() {
               </div>
             </div>
 
-            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '14px' }}>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '10px', wordBreak: 'break-word' }}>
-                Signed in as <strong style={{ color: 'var(--text-primary)' }}>{session.user.email}</strong>
+            <div id="app-sidebar-footer">
+              <div id="app-sidebar-user">
+                Signed in as <strong id="app-sidebar-user-email">{session.user.email}</strong>
               </div>
               <button
+                id="app-sidebar-logout-btn"
                 onClick={handleLogout}
-                style={{
-                  width: '100%',
-                  padding: '9px',
-                  background: '#fef2f2',
-                  color: '#b91c1c',
-                  border: '1px solid #fecaca',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  fontWeight: 'bold',
-                  fontSize: '13px'
-                }}
               >
                 Logout
               </button>
@@ -279,7 +262,7 @@ export default function App() {
       )}
 
       {/* Main Page Content */}
-      <main style={{ padding: '24px', maxWidth: '1280px', margin: '0 auto' }}>
+      <main id="app-main">
         {role === 'Manager' ? (
           <>
             {activePage === 'dashboard' && <Dashboard onNavigate={navigateTo} />}
@@ -302,7 +285,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Global Floating AI Button (Manager only) */}
+
       {role === 'Manager' && <FloatingAI />}
     </div>
   );

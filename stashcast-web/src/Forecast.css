@@ -1,0 +1,350 @@
+#forecast-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.forecast-card {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  padding: 24px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Section 1: Interactive Single-Product Forecast */
+#forecast-workspace-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+#forecast-title {
+  margin: 0 0 4px 0;
+  color: var(--text-primary);
+}
+
+#forecast-subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+#forecast-horizon-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.forecast-horizon-btn {
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: bold;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-body);
+  cursor: pointer;
+}
+
+.forecast-horizon-btn.is-active {
+  border: 1px solid #0066cc;
+  background: #0066cc;
+  color: white;
+}
+
+#forecast-product-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#forecast-product-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-body);
+}
+
+#forecast-product-select {
+  min-width: 280px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  font-size: 14px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+#forecast-mae-badge {
+  font-size: 12px;
+  background: #e0f2fe;
+  color: #0369a1;
+  padding: 5px 10px;
+  border-radius: 14px;
+  font-weight: bold;
+}
+
+.forecast-horizon-notice {
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.forecast-horizon-notice--7 {
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  color: #166534;
+}
+
+.forecast-horizon-notice--28 {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+}
+
+.forecast-horizon-notice--84 {
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  color: #9a3412;
+}
+
+#forecast-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.forecast-stat-card {
+  background: var(--bg-subtle);
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+}
+
+.forecast-stat-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.forecast-stat-value {
+  font-size: 20px;
+  font-weight: bold;
+  color: var(--text-primary);
+  margin-top: 4px;
+}
+
+#forecast-stat-predicted-value {
+  color: #0066cc;
+}
+
+#forecast-stat-shortfall-value.is-shortfall {
+  color: #dc2626;
+}
+
+#forecast-stat-shortfall-value.is-sufficient {
+  color: #16a34a;
+}
+
+#forecast-stat-cost-value {
+  color: #4f46e5;
+}
+
+#forecast-chart-loading {
+  color: var(--text-muted);
+  text-align: center;
+  padding: 60px 0;
+  margin: 0;
+}
+
+#forecast-chart-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  padding: 16px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+#forecast-main-chart {
+  height: 300px;
+  width: 100%;
+}
+
+/* Section 2: Store-Wide 7-Day Restock Plan */
+#forecast-restock-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+#forecast-restock-title {
+  margin: 0 0 4px 0;
+  color: var(--text-primary);
+}
+
+#forecast-restock-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+#forecast-total-restock-cost {
+  color: #4f46e5;
+}
+
+#forecast-restock-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#forecast-urgent-filter-btn {
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-body);
+}
+
+#forecast-urgent-filter-btn.is-urgent {
+  border: 1px solid #dc2626;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+#forecast-download-csv-btn {
+  padding: 8px 14px;
+  background: #16a34a;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+#forecast-summary-loading {
+  color: var(--text-muted);
+  font-size: 14px;
+  padding: 20px 0;
+}
+
+#forecast-summary-error {
+  color: #991b1b;
+  font-size: 14px;
+}
+
+#forecast-restock-table-wrapper {
+  overflow-x: auto;
+}
+
+#forecast-restock-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+
+#forecast-restock-thead-row {
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.forecast-restock-th {
+  padding: 10px 12px;
+  color: var(--text-secondary);
+}
+
+.forecast-restock-row {
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+}
+
+.forecast-restock-row.is-selected {
+  background: #eff6ff;
+}
+
+[data-theme="dark"] .forecast-restock-row.is-selected {
+  background: rgba(59, 130, 246, 0.16);
+}
+
+.forecast-cell {
+  padding: 10px 12px;
+}
+
+.forecast-cell-product {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.forecast-cell-demand {
+  font-weight: bold;
+  color: #0066cc;
+}
+
+.forecast-cell-restock {
+  font-weight: bold;
+  color: var(--text-muted);
+}
+
+.forecast-cell-restock.has-restock {
+  color: #dc2626;
+}
+
+.forecast-cell-cost {
+  font-weight: 500;
+}
+
+.forecast-status-badge {
+  padding: 3px 9px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.forecast-status-badge.status-critical {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.forecast-status-badge.status-low {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.forecast-status-badge.status-ok {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.forecast-inspect-btn {
+  padding: 5px 10px;
+  background: var(--bg-card);
+  color: #0066cc;
+  border: 1px solid #0066cc;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.forecast-inspect-btn.is-selected {
+  background: #0066cc;
+  color: white;
+}

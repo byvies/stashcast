@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from './supabase';
+import './POS.css';
 
 // Local YYYY-MM-DD so late-night/early-morning MYT sales get the right date
 function getLocalDateString() {
@@ -213,70 +214,44 @@ export default function POS() {
   const cartTotal = cart.reduce((sum, item) => sum + Number(item.product_price) * item.qty, 0);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div id="pos-page">
       {/* Feedback Banner */}
       {statusMessage && (
-        <div style={{
-          padding: '12px 16px',
-          borderRadius: '8px',
-          fontSize: '14px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: statusMessage.type === 'success' ? '#f0fdf4' : '#fef2f2',
-          border: `1px solid ${statusMessage.type === 'success' ? '#86efac' : '#f87171'}`,
-          color: statusMessage.type === 'success' ? '#166534' : '#991b1b',
-        }}>
-          <span>{statusMessage.text}</span>
+        <div
+          id="pos-status-banner"
+          className={`pos-status-banner is-${statusMessage.type}`}
+        >
+          <span id="pos-status-text">{statusMessage.text}</span>
           <button
+            id="pos-status-close-btn"
             type="button"
             onClick={() => setStatusMessage(null)}
-            style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: '16px' }}
           >
             ✕
           </button>
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+      <div id="pos-workspace">
         {/* Product Grid */}
-        <div style={{
-          flex: '2 1 520px',
-          background: 'var(--bg-card)',
-          padding: '20px',
-          borderRadius: '8px',
-          border: '1px solid var(--border-color)',
-        }}>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '12px',
-            flexWrap: 'wrap',
-            marginBottom: '16px',
-          }}>
-            <div>
-              <h2 style={{ margin: '0 0 2px 0', color: 'var(--text-primary)' }}>POS Catalog</h2>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+        <div id="pos-catalog-card">
+          <div id="pos-catalog-header">
+            <div id="pos-catalog-heading">
+              <h2 id="pos-catalog-title">POS Catalog</h2>
+              <div id="pos-catalog-subtitle">
                 Click any product to add to order{staffName ? ` · Cashier: ${staffName}` : ''}
               </div>
             </div>
             <input
+              id="pos-search-input"
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search products..."
-              style={{
-                minWidth: '220px',
-                padding: '8px 12px',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color)',
-                fontSize: '13px',
-              }}
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: '12px' }}>
+          <div id="pos-product-grid">
             {filteredProducts.map((p) => {
               const outOfStock = p.current_stock <= 0;
               const isLow = p.current_stock < p.reorder_level;
@@ -286,31 +261,14 @@ export default function POS() {
                   type="button"
                   disabled={outOfStock}
                   onClick={() => addToCart(p)}
-                  style={{
-                    textAlign: 'left',
-                    border: '1px solid var(--border-color)',
-                    background: 'var(--bg-subtle)',
-                    color: 'var(--text-primary)',
-                    padding: '12px',
-                    borderRadius: '8px',
-                    cursor: outOfStock ? 'not-allowed' : 'pointer',
-                    opacity: outOfStock ? 0.5 : 1,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    gap: '8px',
-                  }}
+                  className={`pos-product-card${outOfStock ? ' is-out-of-stock' : ''}`}
                 >
-                  <div style={{ fontWeight: 600, fontSize: '14px', lineHeight: 1.3 }}>
+                  <div className="pos-product-name">
                     {p.product_name}
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px' }}>
+                  <div className="pos-product-meta">
                     <strong>RM {Number(p.product_price).toFixed(2)}</strong>
-                    <span style={{
-                      fontWeight: 'bold',
-                      fontSize: '12px',
-                      color: outOfStock || isLow ? '#dc2626' : '#16a34a',
-                    }}>
+                    <span className={`pos-product-stock ${outOfStock || isLow ? 'is-low' : 'is-ok'}`}>
                       {outOfStock ? 'Out of stock' : `${p.current_stock} left`}
                     </span>
                   </div>
@@ -321,30 +279,15 @@ export default function POS() {
         </div>
 
         {/* Shopping Cart */}
-        <div style={{
-          flex: '1 1 300px',
-          background: 'var(--bg-card)',
-          padding: '20px',
-          borderRadius: '8px',
-          border: '1px solid var(--border-color)',
-          position: 'sticky',
-          top: '80px',
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-            <h2 style={{ margin: 0, color: 'var(--text-primary)' }}>Current Order</h2>
+        <div id="pos-cart-card">
+          <div id="pos-cart-header">
+            <h2 id="pos-cart-title">Current Order</h2>
             {cart.length > 0 && (
               <button
+                id="pos-clear-cart-btn"
                 type="button"
                 disabled={isCheckingOut}
                 onClick={() => setCart([])}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#dc2626',
-                  fontSize: '12px',
-                  fontWeight: 'bold',
-                  cursor: 'pointer',
-                }}
               >
                 Clear Cart
               </button>
@@ -352,63 +295,39 @@ export default function POS() {
           </div>
 
           {cart.length === 0 ? (
-            <p style={{ color: 'var(--text-muted)', fontSize: '14px', margin: '20px 0' }}>
+            <p id="pos-cart-empty">
               Cart is empty. Select items from the catalog to start a sale.
             </p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div id="pos-cart-items">
               {cart.map((item) => (
                 <div
                   key={item.product_id}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px',
-                    paddingBottom: '10px',
-                    borderBottom: '1px solid var(--border-color)',
-                  }}
+                  className="pos-cart-item"
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '13px' }}>
-                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.product_name}</span>
-                    <strong style={{ whiteSpace: 'nowrap' }}>
+                  <div className="pos-cart-item-top">
+                    <span className="pos-cart-item-name">{item.product_name}</span>
+                    <strong className="pos-cart-item-subtotal">
                       RM {(Number(item.product_price) * item.qty).toFixed(2)}
                     </strong>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div className="pos-cart-item-controls">
+                    <div className="pos-qty-group">
                       <button
                         type="button"
+                        className="pos-qty-btn"
                         onClick={() => updateCartQty(item.product_id, -1)}
-                        style={{
-                          width: '26px',
-                          height: '26px',
-                          borderRadius: '5px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-subtle)',
-                          color: 'var(--text-primary)',
-                          cursor: 'pointer',
-                          fontWeight: 'bold',
-                        }}
                       >
                         −
                       </button>
-                      <span style={{ minWidth: '24px', textAlign: 'center', fontSize: '13px', fontWeight: 600 }}>
+                      <span className="pos-qty-value">
                         {item.qty}
                       </span>
                       <button
                         type="button"
+                        className="pos-qty-btn"
                         onClick={() => updateCartQty(item.product_id, 1)}
-                        style={{
-                          width: '26px',
-                          height: '26px',
-                          borderRadius: '5px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-subtle)',
-                          color: 'var(--text-primary)',
-                          cursor: 'pointer',
-                          fontWeight: 'bold',
-                        }}
                       >
                         +
                       </button>
@@ -416,14 +335,8 @@ export default function POS() {
 
                     <button
                       type="button"
+                      className="pos-remove-item-btn"
                       onClick={() => removeFromCart(item.product_id)}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'var(--text-muted)',
-                        fontSize: '12px',
-                        cursor: 'pointer',
-                      }}
                     >
                       Remove
                     </button>
@@ -431,29 +344,18 @@ export default function POS() {
                 </div>
               ))}
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '4px' }}>
-                <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-secondary)' }}>Total</span>
-                <span style={{ fontSize: '20px', fontWeight: 'bold', color: 'var(--text-primary)' }}>
+              <div id="pos-cart-total-row">
+                <span id="pos-cart-total-label">Total</span>
+                <span id="pos-cart-total-value">
                   RM {cartTotal.toFixed(2)}
                 </span>
               </div>
 
               <button
+                id="pos-checkout-btn"
                 type="button"
                 disabled={isCheckingOut}
                 onClick={handleCheckout}
-                style={{
-                  width: '100%',
-                  padding: '12px',
-                  background: '#0066cc',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontWeight: 'bold',
-                  fontSize: '14px',
-                  cursor: isCheckingOut ? 'not-allowed' : 'pointer',
-                  opacity: isCheckingOut ? 0.7 : 1,
-                }}
               >
                 {isCheckingOut ? 'Processing Sale...' : 'Complete Sale'}
               </button>

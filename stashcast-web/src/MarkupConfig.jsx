@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from './supabase';
+import './MarkupConfig.css';
 
 export default function MarkupConfig() {
   const [categories, setCategories] = useState([]);
@@ -94,46 +95,42 @@ export default function MarkupConfig() {
 
   if (isLoading) {
     return (
-      <div style={{ background: 'white', padding: '24px', borderRadius: '8px', border: '1px solid #e2e8f0', color: '#64748b' }}>
+      <div id="markup-loading">
         Loading category markups...
       </div>
     );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div id="markup-page">
       {/* Header Card */}
-      <div style={{ background: 'white', padding: '20px 24px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-        <h2 style={{ margin: '0 0 6px 0', color: '#0f172a' }}>Category Markup Configuration</h2>
-        <p style={{ margin: 0, fontSize: '14px', color: '#64748b' }}>
+      <div id="markup-header-card">
+        <h2 id="markup-title">Category Markup Configuration</h2>
+        <p id="markup-subtitle">
           Adjust the profit markup percentage for any category. Saving automatically recalculates the retail selling price (<code>Cost × (1 + Markup %)</code>) for all products in that category.
         </p>
       </div>
 
       {/* Feedback Banner */}
       {statusMessage && (
-        <div style={{
-          padding: '12px 16px',
-          borderRadius: '8px',
-          fontSize: '14px',
-          background: statusMessage.type === 'success' ? '#f0fdf4' : '#fef2f2',
-          border: `1px solid ${statusMessage.type === 'success' ? '#86efac' : '#f87171'}`,
-          color: statusMessage.type === 'success' ? '#166534' : '#991b1b'
-        }}>
+        <div
+          id="markup-status-banner"
+          className={`markup-status-banner is-${statusMessage.type}`}
+        >
           {statusMessage.text}
         </div>
       )}
 
       {/* Categories Table */}
-      <div style={{ background: 'white', borderRadius: '8px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+      <div id="markup-table-card">
+        <table id="markup-table">
           <thead>
-            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-              <th style={{ padding: '14px 16px', fontSize: '13px', color: '#475569' }}>Category</th>
-              <th style={{ padding: '14px 16px', fontSize: '13px', color: '#475569' }}>Products</th>
-              <th style={{ padding: '14px 16px', fontSize: '13px', color: '#475569' }}>Current Markup</th>
-              <th style={{ padding: '14px 16px', fontSize: '13px', color: '#475569' }}>New Markup (%)</th>
-              <th style={{ padding: '14px 16px', fontSize: '13px', color: '#475569' }}>Actions</th>
+            <tr id="markup-thead-row">
+              <th className="markup-th">Category</th>
+              <th className="markup-th">Products</th>
+              <th className="markup-th">Current Markup</th>
+              <th className="markup-th">New Markup (%)</th>
+              <th className="markup-th">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -147,76 +144,47 @@ export default function MarkupConfig() {
 
               return (
                 <>
-                  <tr key={cat.category_id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '14px 16px', fontWeight: 600, color: '#0f172a' }}>
+                  <tr key={cat.category_id} className="markup-category-row">
+                    <td className="markup-cell markup-cell-name">
                       {cat.category_name}
                     </td>
-                    <td style={{ padding: '14px 16px', color: '#475569', fontSize: '14px' }}>
+                    <td className="markup-cell markup-cell-count">
                       {catProducts.length} items
                     </td>
-                    <td style={{ padding: '14px 16px' }}>
-                      <span style={{
-                        background: '#eef2ff',
-                        color: '#4338ca',
-                        padding: '4px 10px',
-                        borderRadius: '12px',
-                        fontSize: '13px',
-                        fontWeight: 'bold'
-                      }}>
+                    <td className="markup-cell">
+                      <span className="markup-percent-badge">
                         {cat.markup_percent}%
                       </span>
                     </td>
-                    <td style={{ padding: '14px 16px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <td className="markup-cell">
+                      <div className="markup-input-group">
                         <input
+                          id={`markup-input-${cat.category_id}`}
+                          className={`markup-input${hasChanged ? ' is-changed' : ''}`}
                           type="number"
                           step="0.5"
                           min="0"
                           max="500"
                           value={draftVal}
                           onChange={(e) => handleMarkupInput(cat.category_id, e.target.value)}
-                          style={{
-                            width: '85px',
-                            padding: '7px 10px',
-                            borderRadius: '6px',
-                            border: hasChanged ? '1px solid #4f46e5' : '1px solid #cbd5e1',
-                            fontSize: '14px'
-                          }}
                         />
-                        <span style={{ color: '#64748b', fontSize: '14px' }}>%</span>
+                        <span className="markup-percent-symbol">%</span>
                       </div>
                     </td>
-                    <td style={{ padding: '14px 16px' }}>
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <td className="markup-cell">
+                      <div className="markup-actions">
                         <button
                           type="button"
+                          className={`markup-save-btn${hasChanged ? ' is-changed' : ''}`}
                           disabled={isSaving || !hasChanged}
                           onClick={() => handleSaveMarkup(cat)}
-                          style={{
-                            padding: '7px 14px',
-                            borderRadius: '6px',
-                            border: 'none',
-                            background: hasChanged ? '#4f46e5' : '#e2e8f0',
-                            color: hasChanged ? 'white' : '#94a3b8',
-                            cursor: hasChanged && !isSaving ? 'pointer' : 'not-allowed',
-                            fontWeight: 'bold',
-                            fontSize: '13px'
-                          }}
                         >
                           {isSaving ? 'Updating...' : 'Save & Recalculate'}
                         </button>
                         <button
                           type="button"
+                          className="markup-preview-btn"
                           onClick={() => setExpandedCatId(isExpanded ? null : cat.category_id)}
-                          style={{
-                            padding: '7px 12px',
-                            borderRadius: '6px',
-                            border: '1px solid #cbd5e1',
-                            background: 'white',
-                            color: '#334155',
-                            cursor: 'pointer',
-                            fontSize: '13px'
-                          }}
                         >
                           {isExpanded ? 'Hide Preview' : 'Preview Prices'}
                         </button>
@@ -226,18 +194,18 @@ export default function MarkupConfig() {
 
                   {/* Expandable Live Price Impact Preview */}
                   {isExpanded && (
-                    <tr key={`preview-${cat.category_id}`} style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-                      <td colSpan={5} style={{ padding: '14px 24px' }}>
-                        <div style={{ fontSize: '12px', fontWeight: 'bold', color: '#475569', marginBottom: '8px' }}>
+                    <tr key={`preview-${cat.category_id}`} className="markup-preview-row">
+                      <td colSpan={5} className="markup-preview-cell">
+                        <div className="markup-preview-title">
                           PRICE PREVIEW FOR {cat.category_name.toUpperCase()} ({isNaN(parsedDraft) ? cat.markup_percent : parsedDraft}% MARKUP)
                         </div>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'white', border: '1px solid #e2e8f0' }}>
+                        <table className="markup-preview-table">
                           <thead>
-                            <tr style={{ background: '#f1f5f9' }}>
-                              <th style={{ padding: '8px 12px', textAlign: 'left' }}>Product</th>
-                              <th style={{ padding: '8px 12px', textAlign: 'left' }}>Cost Price</th>
-                              <th style={{ padding: '8px 12px', textAlign: 'left' }}>Current Selling Price</th>
-                              <th style={{ padding: '8px 12px', textAlign: 'left' }}>Projected Selling Price</th>
+                            <tr className="markup-preview-thead-row">
+                              <th className="markup-preview-th">Product</th>
+                              <th className="markup-preview-th">Cost Price</th>
+                              <th className="markup-preview-th">Current Selling Price</th>
+                              <th className="markup-preview-th">Projected Selling Price</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -245,15 +213,11 @@ export default function MarkupConfig() {
                               const effectiveMarkup = isNaN(parsedDraft) ? Number(cat.markup_percent) : parsedDraft;
                               const projectedPrice = (Number(p.cost_price) * (1 + effectiveMarkup / 100)).toFixed(2);
                               return (
-                                <tr key={p.product_id} style={{ borderTop: '1px solid #f1f5f9' }}>
-                                  <td style={{ padding: '8px 12px' }}>{p.product_name}</td>
-                                  <td style={{ padding: '8px 12px' }}>RM {Number(p.cost_price).toFixed(2)}</td>
-                                  <td style={{ padding: '8px 12px' }}>RM {Number(p.product_price).toFixed(2)}</td>
-                                  <td style={{
-                                    padding: '8px 12px',
-                                    fontWeight: 'bold',
-                                    color: hasChanged ? '#4f46e5' : '#0f172a'
-                                  }}>
+                                <tr key={p.product_id} className="markup-preview-item-row">
+                                  <td className="markup-preview-td">{p.product_name}</td>
+                                  <td className="markup-preview-td">RM {Number(p.cost_price).toFixed(2)}</td>
+                                  <td className="markup-preview-td">RM {Number(p.product_price).toFixed(2)}</td>
+                                  <td className={`markup-preview-td markup-preview-projected${hasChanged ? ' is-changed' : ''}`}>
                                     RM {projectedPrice}
                                   </td>
                                 </tr>
