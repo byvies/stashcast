@@ -5,13 +5,13 @@ A simple record of updates and fixes made to StashCast.
 ## [v1.2] - 2026-12-22
 
 ### Added
-- New public landing page with a feature overview, sign-in button, and cleaner page links.
+- New public landing page with a feature overview, sign-in button, and cleaner page links (by MoshuWazuya)
 - Smarter demand forecasting that works with daily, monthly, and yearly sales records, handles larger sales histories smoothly and loads faster.
-- Upgraded StashCast AI chat with message bubbles, follow-up memory, saved chat on refresh, a clear button and a live online/offline status indicator.
+- Upgraded StashCast AI chat with message bubbles, follow-up memory, saved chat on refresh, a clear button and a live online/offline status indicator. (by MoshuWazuya)
 - Stronger security and privacy: forecasting and AI features now require a signed-in account, sensitive details are kept out of AI prompts and server access is limited to approved sites.
 
-### Changed
-- Complete UI redesign across the app by MoshuWazuya, adding a collapsible sidebar, mobile menu and cleaner light and dark themes.
+### Changed (by MoshuWazuya)
+- Complete UI redesign across the app, adding a collapsible sidebar, mobile menu and cleaner light and dark themes.
 - Updated landing page text and AI quick prompts to accurately match live features.
 - Simplified how the web app connects to the forecasting server so it is ready for online hosting.
 
