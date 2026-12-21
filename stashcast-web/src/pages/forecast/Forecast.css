@@ -1,0 +1,86 @@
+#forecast-product-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+#forecast-product-select {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+
+#forecast-stats-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  #forecast-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  #forecast-stats-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.forecast-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-lg);
+  background: var(--muted);
+}
+
+.forecast-stat-label {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.forecast-stat-value {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+#forecast-stat-shortfall-value.is-shortfall {
+  color: var(--destructive);
+}
+
+#forecast-stat-shortfall-value.is-sufficient {
+  color: var(--success);
+}
+
+#forecast-main-chart {
+  height: 280px;
+  width: 100%;
+  min-width: 0;
+}
+
+#forecast-restock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.forecast-cell-product {
+  font-weight: 500;
+}
+
+.forecast-cell-restock.has-restock {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+[data-theme='dark'] .forecast-cell-restock.has-restock {
+  color: var(--chart-2);
+}
+
+.forecast-restock-row.is-selected {
+  background: color-mix(in oklch, var(--primary) 6%, transparent);
+}

@@ -1,0 +1,155 @@
+#pos-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  #pos-workspace {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+
+  #pos-cart-card {
+    position: sticky;
+    top: calc(var(--header-height) + 1.5rem);
+  }
+}
+
+.pos-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pos-search-wrap {
+  flex: 1 1 13rem;
+  max-width: 18rem;
+}
+
+#pos-product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 0.75rem;
+}
+
+.pos-product-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--background);
+  color: var(--foreground);
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.pos-product-card:hover:not(:disabled),
+.pos-product-card:focus-visible {
+  background: var(--muted);
+  border-color: var(--ring);
+}
+
+.pos-product-card:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.pos-product-card.is-out-of-stock {
+  opacity: 0.5;
+}
+
+.pos-product-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.pos-product-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+#pos-cart-empty svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+#pos-cart-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pos-cart-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.pos-cart-item-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.pos-cart-item-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.pos-cart-item-subtotal {
+  font-size: 0.875rem;
+  flex-shrink: 0;
+}
+
+.pos-cart-item-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.pos-qty-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pos-qty-value {
+  min-width: 1.5rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.pos-remove-item-btn {
+  color: var(--muted-foreground);
+}
+
+.pos-remove-item-btn:hover:not(:disabled),
+.pos-remove-item-btn:focus-visible {
+  color: var(--destructive);
+}
+
+#pos-cart-total-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+#pos-cart-total-value {
+  font-size: 1.25rem;
+}

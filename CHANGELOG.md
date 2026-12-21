@@ -2,6 +2,25 @@
 
 A simple record of updates and fixes made to StashCast.
 
+## [v1.2] - 2026-12-22
+
+### Added
+- Public landing page with navigation, feature overview, and direct sign-in call-to-action, along with URL-based page routing and Vercel rewrite support.
+- Responsive collapsible sidebar layout with mobile drawer support and saved collapse state.
+- 3-tier forecasting engine supporting daily, monthly, and yearly sales records, paginated database loading (avoiding the 1,000-row limit), a 3-minute storewide forecast cache, and a `/health` status endpoint.
+- Multi-turn chat interface for StashCast AI with conversation bubbles, follow-up memory, session persistence across refreshes, a Clear Chat button, and a live ML Online/Offline indicator.
+- Backend security and privacy protections: Supabase token verification on all forecast and AI endpoints, restricted CORS origin handling, accidental email/ID redaction before external AI calls, and removal of unit supplier cost (`cost_rm`) from AI prompts.
+
+### Changed
+- Centralized the ML backend URL configuration using `VITE_ML_API_URL` and an authenticated `mlFetch` helper for cloud deployment.
+- Unified app styling and light/dark theme tokens across pages, replacing remaining inline styles and cleaning up landing page copy and AI quick prompts to match live features.
+
+### Fixed
+- Fixed an uneven whitespace gap beneath the Dashboard category bar chart so both overview charts align evenly on desktop screens.
+- Fixed CORS preflight errors across local development ports and replaced raw AI server error messages with cleaner user-facing responses.
+
+---
+
 ## [v1.1] - 2026-12-07
 
 ### Changed

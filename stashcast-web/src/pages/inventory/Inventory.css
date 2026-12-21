@@ -1,0 +1,89 @@
+#inventory-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+#inventory-filters {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.inventory-search-wrap {
+  flex: 1 1 14rem;
+  max-width: 22rem;
+}
+
+.inventory-category-select {
+  flex: 0 1 13rem;
+}
+
+#inventory-count {
+  font-size: 0.8125rem;
+}
+
+.inventory-cell-name {
+  font-weight: 500;
+}
+
+.inventory-cat-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.inventory-markup-hint {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.inventory-cell-stock.is-low {
+  color: var(--destructive);
+  font-weight: 600;
+}
+
+.inventory-cell-stock.is-ok {
+  color: var(--foreground);
+}
+
+.inventory-reorder-hint {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+.inventory-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.inventory-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+#inventory-add-stock-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@media (min-width: 480px) {
+  #inventory-add-stock-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.inventory-restock-preview .alert-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
