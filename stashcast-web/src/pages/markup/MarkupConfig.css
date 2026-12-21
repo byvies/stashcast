@@ -1,0 +1,48 @@
+.markup-cell-name {
+  font-weight: 500;
+}
+
+.markup-input-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 7rem;
+}
+
+.markup-input.is-changed {
+  border-color: var(--primary);
+}
+
+.markup-percent-symbol {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.markup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.table td.markup-preview-cell {
+  background: var(--muted);
+  padding: 1rem;
+  white-space: normal;
+}
+
+.markup-preview-title {
+  margin-bottom: 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.markup-preview-projected.is-changed {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+[data-theme='dark'] .markup-preview-projected.is-changed {
+  color: var(--chart-2);
+}

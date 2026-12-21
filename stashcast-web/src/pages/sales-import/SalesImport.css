@@ -1,0 +1,219 @@
+#sales-import-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1.5rem 1rem;
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--muted);
+  text-align: center;
+}
+
+.sales-import-dropzone-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--muted-foreground);
+}
+
+#sales-import-dropzone-title {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+#sales-import-dropzone-hint {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--destructive);
+}
+
+#sales-import-dropzone-hint code {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+#sales-import-file-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+#sales-import-file-input {
+  max-width: 100%;
+  font-size: 0.8125rem;
+}
+
+#sales-import-options-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  #sales-import-options-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.sales-import-option-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  font-size: 0.8125rem;
+}
+
+.sales-import-checkbox {
+  margin-top: 0.1875rem;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+
+.sales-import-option-desc {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--muted-foreground);
+  line-height: 1.4;
+}
+
+#sales-import-preview-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+#sales-import-summary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  #sales-import-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  #sales-import-summary-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.sales-import-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-lg);
+  background: var(--muted);
+}
+
+.sales-import-stat-label {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.sales-import-stat-value {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.sales-import-stat-card.has-warning .sales-import-stat-value {
+  color: var(--warning);
+}
+
+.sales-import-stat-card.has-error .sales-import-stat-value {
+  color: var(--destructive);
+}
+
+.sales-import-stat-sub {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+#sales-import-preview-table-wrapper {
+  max-height: 22rem;
+  overflow: auto;
+}
+
+.sales-import-preview-row.is-invalid {
+  background: color-mix(in oklch, var(--destructive) 6%, transparent);
+}
+
+.sales-import-preview-row.is-skipped {
+  opacity: 0.65;
+}
+
+#sales-import-preview-note {
+  font-size: 0.8125rem;
+}
+
+#sales-import-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+#sales-import-date-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.sales-import-date-field {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.sales-import-date-input {
+  width: auto;
+}
+
+.sales-import-history-id {
+  font-weight: 500;
+}
+
+.table td.sales-import-expanded-cell {
+  background: var(--muted);
+  padding: 1rem;
+  white-space: normal;
+}
+
+.sales-import-items-title {
+  margin-bottom: 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.sales-import-items-message {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+#sales-import-pagination {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+#sales-import-pagination-info {
+  font-size: 0.8125rem;
+}
+
+#sales-import-pagination-buttons {
+  display: flex;
+  gap: 0.5rem;
+}

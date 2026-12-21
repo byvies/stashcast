@@ -1,38 +1,30 @@
-import { useState, useEffect } from 'react';
-import { supabase } from './supabase';
-import Dashboard from './Dashboard';
-import Forecast from './Forecast';
-import Inventory from './Inventory';
-import MarkupConfig from './MarkupConfig';
-import SalesImport from './SalesImport';
-import POS from './POS';
-import Settings from './Settings';
-import Login from './Login';
-import FloatingAI from './FloatingAI';
-import './App.css';
+import { useState, useEffect, useCallback } from 'react';
+import { Routes, Route, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { supabase } from '@/lib/supabase';
+import { PAGES, MANAGER_NAV, SALESMAN_NAV } from '@/config/nav-config';
+import AppLayout from '@/components/layout/AppLayout';
+import LandingPage from '@/pages/landing/LandingPage';
+import Login from '@/pages/login/Login';
+import Dashboard from '@/pages/dashboard/Dashboard';
+import Forecast from '@/pages/forecast/Forecast';
+import Inventory from '@/pages/inventory/Inventory';
+import MarkupConfig from '@/pages/markup/MarkupConfig';
+import SalesImport from '@/pages/sales-import/SalesImport';
+import POS from '@/pages/pos/POS';
+import Settings from '@/pages/settings/Settings';
 
-const MANAGER_NAV = [
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'forecast', label: 'Demand Forecast' },
-  { id: 'inventory', label: 'Inventory List' },
-  { id: 'markup', label: 'Markup Configuration' },
-  { id: 'sales-import', label: 'Sales Import' },
-  { id: 'pos', label: 'POS / Sales' },
-  { id: 'settings', label: 'Settings' },
-];
-
-const SALESMAN_NAV = [
-  { id: 'pos', label: 'POS / Sales' },
-  { id: 'settings', label: 'Settings' },
-];
+function ForecastRoute() {
+  const [params] = useSearchParams();
+  const product = params.get('product');
+  return <Forecast key={product || 'all'} initialProduct={product} />;
+}
 
 export default function App() {
   const [session, setSession] = useState(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [role, setRole] = useState(null);
-  const [activePage, setActivePage] = useState('dashboard');
-  const [forecastTarget, setForecastTarget] = useState(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const navigate = useNavigate();
 
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem('stashcast_theme') || 'light';
@@ -58,9 +50,7 @@ export default function App() {
       if (event === 'SIGNED_OUT' || !nextSession) {
         setSession(null);
         setRole(null);
-        setForecastTarget(null);
         setIsSidebarOpen(false);
-        setActivePage('dashboard');
         setIsAuthLoading(false);
         return;
       }
@@ -80,7 +70,6 @@ export default function App() {
     const userEmail = session?.user?.email;
 
     if (!userEmail) {
-      setRole(null);
       return;
     }
 
@@ -99,12 +88,7 @@ export default function App() {
         return;
       }
 
-      setRole((prevRole) => {
-        if (prevRole !== data.role) {
-          setActivePage(data.role === 'Manager' ? 'dashboard' : 'pos');
-        }
-        return data.role;
-      });
+      setRole(data.role);
     }
 
     loadRole();
@@ -112,6 +96,7 @@ export default function App() {
     return () => {
       isMounted = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.email]);
 
   async function handleLogout() {
@@ -131,162 +116,90 @@ export default function App() {
 
       setSession(null);
       setRole(null);
-      setForecastTarget(null);
-      setActivePage('dashboard');
+      navigate('/', { replace: true });
     }
   }
 
-  function navigateTo(pageId, productName = null) {
-    if (productName) setForecastTarget(productName);
-    setActivePage(pageId);
-    setIsSidebarOpen(false);
-  }
+  const navigateTo = useCallback(
+    (pageId, productName = null) => {
+      const page = PAGES[pageId];
+      if (!page) return;
+      if (pageId === 'forecast' && productName) {
+        navigate(`${page.path}?product=${encodeURIComponent(productName)}`);
+      } else {
+        navigate(page.path);
+      }
+      setIsSidebarOpen(false);
+    },
+    [navigate]
+  );
 
   if (isAuthLoading) {
     return (
-      <div id="app-auth-loading" className="app-loading-screen">
-        Checking session...
+      <div id="app-auth-loading" className="app-loading-screen" role="status">
+        Checking session…
       </div>
     );
   }
 
   if (!session) {
-    return <Login />;
+    return (
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/landing-page1" element={<LandingPage />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    );
   }
 
-  if (!role) {
+  const activeRole = session?.user?.email ? role : null;
+
+  if (!activeRole) {
     return (
-      <div id="app-role-loading" className="app-loading-screen">
-        Loading workspace...
+      <div id="app-role-loading" className="app-loading-screen" role="status">
+        Loading your workspace…
       </div>
     );
   }
 
-  const navItems = role === 'Manager' ? MANAGER_NAV : SALESMAN_NAV;
-  const currentTitle = navItems.find((item) => item.id === activePage)?.label || 'StashCast';
+  const isManager = activeRole === 'Manager';
+  const navGroups = isManager ? MANAGER_NAV : SALESMAN_NAV;
+  const homePath = isManager ? PAGES.dashboard.path : PAGES.pos.path;
 
   return (
-    <div id="app-shell">
-      {/* Top Header Bar */}
-      <header id="app-header">
-        <div id="app-header-left">
-          <button
-            id="app-menu-btn"
-            onClick={() => setIsSidebarOpen(true)}
-            aria-label="Open menu"
-          >
-            ☰
-          </button>
-          <div id="app-header-brand">
-            <span id="app-brand-name">StashCast</span>
-            <span id="app-brand-divider">|</span>
-            <span id="app-page-title">{currentTitle}</span>
-          </div>
-        </div>
-
-        <div id="app-header-right">
-          {/* Quick Theme Toggle Button */}
-          <button
-            id="app-theme-toggle-btn"
-            type="button"
-            onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-            title="Toggle Light / Dark Mode"
-          >
-            {theme === 'light' ? '🌙' : '☀️'}
-          </button>
-
-          <span id="app-role-label">
-            Role: <strong id="app-role-value">{role}</strong>
-          </span>
-          <button
-            id="app-header-logout-btn"
-            onClick={handleLogout}
-          >
-            Logout
-          </button>
-        </div>
-      </header>
-
-      {/* Slide-Out Burger Sidebar + Backdrop */}
-      {isSidebarOpen && (
-        <div
-          id="app-sidebar-backdrop"
-          onClick={() => setIsSidebarOpen(false)}
-        >
-          <aside
-            id="app-sidebar"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div id="app-sidebar-top">
-              <div id="app-sidebar-header">
-                <strong id="app-sidebar-title">StashCast Menu</strong>
-                <button
-                  id="app-sidebar-close-btn"
-                  onClick={() => setIsSidebarOpen(false)}
-                  aria-label="Close menu"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div id="app-sidebar-nav">
-                {navItems.map((item) => {
-                  const isActive = activePage === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      id={`app-nav-${item.id}`}
-                      className={`app-nav-item${isActive ? ' is-active' : ''}`}
-                      onClick={() => navigateTo(item.id)}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div id="app-sidebar-footer">
-              <div id="app-sidebar-user">
-                Signed in as <strong id="app-sidebar-user-email">{session.user.email}</strong>
-              </div>
-              <button
-                id="app-sidebar-logout-btn"
-                onClick={handleLogout}
-              >
-                Logout
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
-
-      {/* Main Page Content */}
-      <main id="app-main">
-        {role === 'Manager' ? (
+    <AppLayout
+      session={session}
+      activeRole={activeRole}
+      isManager={isManager}
+      navGroups={navGroups}
+      homePath={homePath}
+      theme={theme}
+      onThemeChange={setTheme}
+      onLogout={handleLogout}
+      isSidebarOpen={isSidebarOpen}
+      onSidebarOpenChange={setIsSidebarOpen}
+    >
+      <Routes>
+        <Route path="/" element={<Navigate to={homePath} replace />} />
+        <Route path="/login" element={<Navigate to={homePath} replace />} />
+        <Route path={PAGES.pos.path} element={<POS />} />
+        <Route
+          path={PAGES.settings.path}
+          element={<Settings session={session} role={activeRole} theme={theme} onThemeChange={setTheme} />}
+        />
+        {isManager && (
           <>
-            {activePage === 'dashboard' && <Dashboard onNavigate={navigateTo} />}
-            {activePage === 'forecast' && <Forecast initialProduct={forecastTarget} />}
-            {activePage === 'inventory' && <Inventory onNavigate={navigateTo} />}
-            {activePage === 'markup' && <MarkupConfig />}
-            {activePage === 'sales-import' && <SalesImport />}
-            {activePage === 'pos' && <POS />}
-            {activePage === 'settings' && (
-              <Settings session={session} role={role} theme={theme} onThemeChange={setTheme} />
-            )}
-          </>
-        ) : (
-          <>
-            {activePage === 'pos' && <POS />}
-            {activePage === 'settings' && (
-              <Settings session={session} role={role} theme={theme} onThemeChange={setTheme} />
-            )}
+            <Route path={PAGES.dashboard.path} element={<Dashboard onNavigate={navigateTo} />} />
+            <Route path={PAGES.forecast.path} element={<ForecastRoute />} />
+            <Route path={PAGES.inventory.path} element={<Inventory onNavigate={navigateTo} />} />
+            <Route path={PAGES.markup.path} element={<MarkupConfig />} />
+            <Route path={PAGES['sales-import'].path} element={<SalesImport />} />
           </>
         )}
-      </main>
-
-
-      {role === 'Manager' && <FloatingAI />}
-    </div>
+        <Route path="*" element={<Navigate to={homePath} replace />} />
+      </Routes>
+    </AppLayout>
   );
 }
