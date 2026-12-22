@@ -258,7 +258,7 @@ export default function Forecast({ initialProduct }) {
         <div>
           <h2 id="forecast-title" className="page-title">Demand forecast</h2>
           <p id="forecast-subtitle" className="page-description">
-            Random Forest demand predictions by product and horizon.
+            Time-series ML demand predictions by product and horizon.
           </p>
         </div>
       </div>

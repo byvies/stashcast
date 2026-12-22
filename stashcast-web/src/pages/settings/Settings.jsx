@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Sun, Moon, X, CheckCircle2, CircleAlert, RefreshCw } from 'lucide-react';
+import { Sun, Moon, X, CheckCircle2, CircleAlert, RefreshCw, UserPlus } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { mlFetch } from '@/lib/api';
 import './Settings.css';
 
 const DEFAULT_PREFS = {
@@ -21,6 +22,14 @@ export default function Settings({ session, role, theme, onThemeChange }) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+
+  // Add Staff States (Manager Only)
+  const [showAddStaff, setShowAddStaff] = useState(false);
+  const [newStaffName, setNewStaffName] = useState('');
+  const [newStaffEmail, setNewStaffEmail] = useState('');
+  const [newStaffRole, setNewStaffRole] = useState('Salesman');
+  const [newStaffPassword, setNewStaffPassword] = useState('');
+  const [isCreatingStaff, setIsCreatingStaff] = useState(false);
 
   // System Preferences (saved in localStorage)
   const [prefs, setPrefs] = useState(() => {
@@ -132,6 +141,68 @@ export default function Settings({ session, role, theme, onThemeChange }) {
     setPrefs(updated);
     localStorage.setItem('stashcast_prefs', JSON.stringify(updated));
     setStatusMessage({ type: 'success', text: 'Preferences saved.' });
+  }
+
+  // --- 4. ADD STAFF ACCOUNT (MANAGER ONLY) ---
+  async function handleCreateStaff(e) {
+    e.preventDefault();
+    setStatusMessage(null);
+
+    const trimmedName = newStaffName.trim();
+    const trimmedEmail = newStaffEmail.trim().toLowerCase();
+
+    if (!trimmedName || !trimmedEmail) {
+      setStatusMessage({ type: 'error', text: 'Full name and email are required.' });
+      return;
+    }
+    if (newStaffPassword.length < 6) {
+      setStatusMessage({
+        type: 'error',
+        text: 'Temporary password must be at least 6 characters.',
+      });
+      return;
+    }
+
+    setIsCreatingStaff(true);
+    try {
+      const res = await mlFetch('/admin/staff', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          full_name: trimmedName,
+          email: trimmedEmail,
+          role: newStaffRole,
+          password: newStaffPassword,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatusMessage({
+          type: 'error',
+          text: data.detail || 'Could not create staff account.',
+        });
+        return;
+      }
+
+      setNewStaffName('');
+      setNewStaffEmail('');
+      setNewStaffRole('Salesman');
+      setNewStaffPassword('');
+      setShowAddStaff(false);
+      await loadAccountData();
+      setStatusMessage({
+        type: 'success',
+        text: `Staff account created for ${trimmedEmail}. They can sign in with the temporary password and change it in Settings.`,
+      });
+    } catch {
+      setStatusMessage({
+        type: 'error',
+        text: 'Could not reach the backend server. Check that it is running and try again.',
+      });
+    } finally {
+      setIsCreatingStaff(false);
+    }
   }
 
   if (isLoading) {
@@ -334,41 +405,153 @@ export default function Settings({ session, role, theme, onThemeChange }) {
         </div>
 
         {/* Manager-Only Staff Directory */}
-        {role === 'Manager' && staffList.length > 0 && (
+        {role === 'Manager' && (
           <>
             <hr className="separator" />
             <div id="settings-staff-section">
-              <div id="settings-staff-heading">
-                Registered store accounts ({staffList.length})
+              <div id="settings-staff-header">
+                <div id="settings-staff-heading">
+                  Registered store accounts ({staffList.length})
+                </div>
+                <button
+                  id="settings-toggle-add-staff-btn"
+                  type="button"
+                  className={`btn btn-sm ${showAddStaff ? 'btn-outline' : ''}`}
+                  onClick={() => setShowAddStaff((prev) => !prev)}
+                >
+                  {showAddStaff ? (
+                    <>
+                      <X aria-hidden="true" />
+                      <span>Cancel</span>
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus aria-hidden="true" />
+                      <span>Add staff</span>
+                    </>
+                  )}
+                </button>
               </div>
-              <div id="settings-staff-table-wrapper" className="table-wrap table-bordered">
-                <table id="settings-staff-table" className="table">
-                  <thead>
-                    <tr id="settings-staff-thead-row">
-                      <th className="settings-staff-th">Name</th>
-                      <th className="settings-staff-th">Email</th>
-                      <th className="settings-staff-th">Role</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {staffList.map((s) => (
-                      <tr key={s.salesman_id} className="settings-staff-row">
-                        <td className="settings-staff-td settings-staff-name">{s.full_name}</td>
-                        <td className="settings-staff-td settings-staff-email muted">{s.email}</td>
-                        <td className="settings-staff-td">
-                          <span
-                            className={`badge ${
-                              s.role === 'Manager' ? 'role-manager' : 'badge-secondary role-staff'
-                            }`}
-                          >
-                            {s.role}
-                          </span>
-                        </td>
+
+              {showAddStaff && (
+                <form
+                  id="settings-add-staff-form"
+                  className="settings-add-staff-panel"
+                  onSubmit={handleCreateStaff}
+                >
+                  <div className="settings-form-heading">Create new staff account</div>
+                  <p className="settings-add-staff-hint">
+                    Set a temporary password below. The staff member can change it anytime on their
+                    Settings page.
+                  </p>
+
+                  <div id="settings-add-staff-grid">
+                    <div className="field">
+                      <label htmlFor="settings-staff-name-input" className="label">
+                        Full name
+                      </label>
+                      <input
+                        id="settings-staff-name-input"
+                        className="input"
+                        type="text"
+                        required
+                        placeholder="e.g. Cashier Terminal 3"
+                        value={newStaffName}
+                        onChange={(e) => setNewStaffName(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="field">
+                      <label htmlFor="settings-staff-email-input" className="label">
+                        Email address
+                      </label>
+                      <input
+                        id="settings-staff-email-input"
+                        className="input"
+                        type="email"
+                        required
+                        placeholder="cashier3@stashcast.com"
+                        value={newStaffEmail}
+                        onChange={(e) => setNewStaffEmail(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="field">
+                      <label htmlFor="settings-staff-role-select" className="label">
+                        Role
+                      </label>
+                      <select
+                        id="settings-staff-role-select"
+                        className="select"
+                        value={newStaffRole}
+                        onChange={(e) => setNewStaffRole(e.target.value)}
+                      >
+                        <option value="Salesman">Salesman (Cashier / POS)</option>
+                        <option value="Manager">Manager (Full access)</option>
+                      </select>
+                    </div>
+
+                    <div className="field">
+                      <label htmlFor="settings-staff-password-input" className="label">
+                        Temporary password
+                      </label>
+                      <input
+                        id="settings-staff-password-input"
+                        className="input"
+                        type="password"
+                        autoComplete="new-password"
+                        required
+                        minLength={6}
+                        placeholder="Minimum 6 characters"
+                        value={newStaffPassword}
+                        onChange={(e) => setNewStaffPassword(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div id="settings-add-staff-actions">
+                    <button
+                      id="settings-create-staff-submit-btn"
+                      className="btn btn-sm"
+                      type="submit"
+                      disabled={isCreatingStaff}
+                    >
+                      {isCreatingStaff ? 'Creating account…' : 'Create staff account'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {staffList.length > 0 && (
+                <div id="settings-staff-table-wrapper" className="table-wrap table-bordered">
+                  <table id="settings-staff-table" className="table">
+                    <thead>
+                      <tr id="settings-staff-thead-row">
+                        <th className="settings-staff-th">Name</th>
+                        <th className="settings-staff-th">Email</th>
+                        <th className="settings-staff-th">Role</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {staffList.map((s) => (
+                        <tr key={s.salesman_id} className="settings-staff-row">
+                          <td className="settings-staff-td settings-staff-name">{s.full_name}</td>
+                          <td className="settings-staff-td settings-staff-email muted">{s.email}</td>
+                          <td className="settings-staff-td">
+                            <span
+                              className={`badge ${
+                                s.role === 'Manager' ? 'role-manager' : 'badge-secondary role-staff'
+                              }`}
+                            >
+                              {s.role}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </>
         )}

@@ -12,8 +12,10 @@ export default function LandingPage1() {
           primary: { text: "Sign in to Workspace", url: "/login" },
         }}
       />
-      <Feature43 />
-      <Footer2 />
+      <div id="features">
+        <Feature43 />
+      </div>
+      <Footer2 legalLinks={[]} />
     </main>
   );
 }

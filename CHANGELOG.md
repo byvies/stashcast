@@ -2,6 +2,24 @@
 
 A simple record of updates and fixes made to StashCast.
 
+## [v1.3] - 2026-12-23
+
+### Added
+- Managers can now add new Cashier or Manager accounts directly from the Settings page with a temporary password without needing to open the database dashboard.
+
+### Changed
+- Upgraded the demand forecasting engine to a faster, more accurate time-series model that better tracks weekly habits, payday surges, recent sales trends and slow-moving items.
+- Moved database connection keys into environment settings and removed an unused frontend AI package so the app is cleaner and ready for cloud hosting.
+- Updated the Forecast page description to match the upgraded forecasting engine and tightened staff email checks on the backend.
+
+### Fixed
+- Fixed an issue where StashCast AI could return blank replies by increasing the response token budget and adjusting how the AI handles reasoning.
+- Fixed a forecasting bug where days with zero sales were skipped, stopping slow-moving products from being over-ordered.
+- Fixed a storewide history bug so forecasts always look at the past 365 calendar days instead of stopping after 365 individual POS receipts.
+- Removed the unused Sign Up button and placeholder links from the landing page navigation bar and footer.
+
+---
+
 ## [v1.2] - 2026-12-22
 
 ### Added
