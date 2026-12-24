@@ -2,6 +2,12 @@
 
 A simple record of updates and fixes made to StashCast.
 
+## [v1.31] - 2026-12-24
+
+### Changed (by MoshuWazuya)
+- Changed the official StashCast logo
+- Changed the hero preview image
+
 ## [v1.3] - 2026-12-23
 
 ### Added

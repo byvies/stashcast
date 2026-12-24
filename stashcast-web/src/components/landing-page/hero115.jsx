@@ -8,9 +8,9 @@ const defaultProps = {
   description: "Your intelligent inventory forecasting system designed for SMEs and convenience stores. Upload, predict, optimize.",
   
   image: {
-    src: "https://cdn.shadcnblocks.com/shadcnblocks/image-set/modern/saas-hero/saas-hero-1-16x9.png",
-    srcDark: "https://cdn.shadcnblocks.com/shadcnblocks/image-set/modern/saas-hero/saas-hero-1-16x9-dark.png",
-    alt: "Hero Image Placeholder",
+  src: "/hero-preview-light.png",
+  srcDark: "/hero-preview-dark.png",
+  alt: "StashCast Dashboard Preview",
   },
 };
 
