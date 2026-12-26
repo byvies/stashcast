@@ -59,7 +59,7 @@ export default function Settings({ session, role, theme, onThemeChange }) {
       const { data: me, error: meErr } = await supabase
         .from('Salesman')
         .select('*')
-        .eq('email', email)
+        .ilike('email', email)
         .single();
 
       if (meErr) {

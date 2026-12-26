@@ -8,6 +8,13 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
+import sys
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
@@ -21,8 +28,14 @@ from sklearn.metrics import mean_absolute_error
 from supabase import Client, create_client
 
 _BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(_BASE_DIR / ".env", override=True)
-load_dotenv(_BASE_DIR.parent / ".env", override=True)
+
+
+def _load_env() -> None:
+    load_dotenv(_BASE_DIR / ".env", override=True)
+    load_dotenv(_BASE_DIR.parent / ".env", override=True)
+
+
+_load_env()
 
 app = FastAPI(title="StashCast ML Engine")
 
@@ -91,10 +104,15 @@ def execute_db(query_fn):
 
 
 def get_llm_client() -> Optional[OpenAI]:
-    api_key = (os.environ.get("LLM_API_KEY") or "").strip()
+    _load_env()
+    api_key = (
+        os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY") or ""
+    ).strip()
     base_url = (os.environ.get("LLM_BASE_URL") or "").strip() or None
     if not api_key:
         return None
+    if not base_url and api_key.startswith("sk-or-"):
+        base_url = "https://openrouter.ai/api/v1"
     return OpenAI(api_key=api_key, base_url=base_url)
 
 
@@ -115,6 +133,26 @@ def require_auth(
         raise
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
+
+
+def require_manager(user=Depends(require_auth)):
+    user_email = (getattr(user, "email", None) or "").strip().lower()
+    if not user_email:
+        raise HTTPException(status_code=403, detail="Manager role required.")
+
+    res = execute_db(
+        lambda sb: sb.table("Salesman")
+        .select("role")
+        .ilike("email", user_email)
+        .limit(1)
+        .execute()
+    )
+    rows = res.data or []
+    if not rows or rows[0].get("role") != "Manager":
+        raise HTTPException(
+            status_code=403, detail="Manager role required."
+        )
+    return user
 
 
 class ChatTurn(BaseModel):
@@ -722,7 +760,7 @@ def forecast_product_series(
 
 
 # --- 1. SINGLE-PRODUCT ML FORECAST (FOR CHART: 7D / 28D / 12W) ---
-@app.get("/forecast/{product_name}")
+@app.get("/forecast/{product_name:path}")
 def get_forecast(product_name: str, days: int = 7, _user=Depends(require_auth)):
     days = max(1, min(days, 365))
     print(f"--- DEBUG: Searching Supabase for '{product_name}' ({days} days) ---")
@@ -845,15 +883,16 @@ def _scrub_pii(text: str) -> str:
 
 
 @app.post("/ask-ai")
-def ask_ai(payload: AIQuestion, _user=Depends(require_auth)):
+def ask_ai(payload: AIQuestion, _manager=Depends(require_manager)):
     llm_client = get_llm_client()
     if not llm_client:
         raise HTTPException(
-            status_code=500, detail="AI assistant is not configured on the server."
+            status_code=500,
+            detail="AI assistant is not configured on the server.",
         )
 
     llm_model = (os.environ.get("LLM_MODEL") or "openai/gpt-oss-120b").strip()
-    base_url = (os.environ.get("LLM_BASE_URL") or "").strip().lower()
+    base_url = (os.environ.get("LLM_BASE_URL") or str(llm_client.base_url or "")).strip().lower()
     store_summary = build_storewide_summary()
 
     # Omit unit supplier cost_rm before sending summary to external LLM
@@ -942,25 +981,6 @@ class CreateStaffRequest(BaseModel):
     password: str
 
 
-def require_manager(user=Depends(require_auth)):
-    user_email = (getattr(user, "email", None) or "").strip().lower()
-    if not user_email:
-        raise HTTPException(status_code=403, detail="Manager role required.")
-
-    res = execute_db(
-        lambda sb: sb.table("Salesman")
-        .select("role")
-        .eq("email", user_email)
-        .limit(1)
-        .execute()
-    )
-    rows = res.data or []
-    if not rows or rows[0].get("role") != "Manager":
-        raise HTTPException(
-            status_code=403, detail="Only managers can add staff accounts."
-        )
-    return user
-
 
 @app.post("/admin/staff")
 def create_staff_account(
@@ -985,7 +1005,7 @@ def create_staff_account(
     existing = execute_db(
         lambda sb: sb.table("Salesman")
         .select("salesman_id")
-        .eq("email", email)
+        .ilike("email", email)
         .limit(1)
         .execute()
     )

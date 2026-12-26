@@ -4,7 +4,6 @@ import {
   MessageCircle,
   X,
   Send,
-  Bot,
   User,
   Loader2,
   RotateCcw,
@@ -14,6 +13,13 @@ import { ML_API, mlFetch } from '@/lib/api';
 import './FloatingAI.css';
 
 const CHAT_STORAGE_KEY = 'stashcast_ai_messages';
+
+let msgSeq = 0;
+
+function createMessageId(role) {
+  msgSeq += 1;
+  return `${role}-${Date.now()}-${msgSeq}`;
+}
 
 const QUICK_PROMPTS = [
   'What will run out in the next 7 days?',
@@ -39,7 +45,8 @@ export default function FloatingAI() {
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
-  const msgCounterRef = useRef(Date.now());
+  const toggleBtnRef = useRef(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -67,7 +74,15 @@ export default function FloatingAI() {
   }, [messages, isThinking, isOpen]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      if (wasOpenRef.current) {
+        wasOpenRef.current = false;
+        toggleBtnRef.current?.focus();
+      }
+      return;
+    }
+
+    wasOpenRef.current = true;
     if (inputRef.current) {
       inputRef.current.focus();
     }
@@ -90,9 +105,8 @@ export default function FloatingAI() {
       .slice(-6)
       .map((m) => ({ role: m.role, content: m.content }));
 
-    msgCounterRef.current += 1;
     const userMsg = {
-      id: `user-${msgCounterRef.current}`,
+      id: createMessageId('user'),
       role: 'user',
       content: trimmed,
     };
@@ -109,14 +123,23 @@ export default function FloatingAI() {
         body: JSON.stringify({ question: trimmed, history: recentHistory }),
       });
 
-      if (!response.ok) throw new Error(`Server error: ${response.status}`);
+      if (!response.ok) {
+        let detail = `Server error (${response.status})`;
+        try {
+          const errData = await response.json();
+          if (errData?.detail) detail = errData.detail;
+        } catch {
+          // Response body was not JSON; keep HTTP status fallback.
+        }
+        setErrorMsg(detail);
+        return;
+      }
       const data = await response.json();
 
-      msgCounterRef.current += 1;
       setMessages((prev) => [
         ...prev,
         {
-          id: `assistant-${msgCounterRef.current}`,
+          id: createMessageId('assistant'),
           role: 'assistant',
           content: data.answer || 'No response returned.',
         },
@@ -174,7 +197,7 @@ export default function FloatingAI() {
                   </span>
                 )}
               </div>
-              <p id="floating-ai-subtitle">Live Inventory &amp; ML Companion</p>
+              <p id="floating-ai-subtitle">Stock &amp; forecast assistant</p>
             </div>
 
             <div className="floating-ai-header-actions">
@@ -207,10 +230,10 @@ export default function FloatingAI() {
             {messages.length === 0 && !isThinking && (
               <div id="floating-ai-empty">
                 <h4 className="floating-ai-greeting-title">
-                  Hi! I&apos;m your StashCast AI assistant
+                  StashCast stock assistant
                 </h4>
                 <p className="floating-ai-greeting-subtitle">
-                  Ask me about low stock, 7-day ML demand forecasts, restock costs in RM, or how to use StashCast.
+                  Ask about low-stock items, 7-day demand forecasts, and estimated restock costs in RM.
                 </p>
                 <div id="floating-ai-quick-prompts">
                   {QUICK_PROMPTS.map((promptText, idx) => (
@@ -237,9 +260,9 @@ export default function FloatingAI() {
                   className={`floating-ai-msg-row ${isUser ? 'is-user' : 'is-assistant'}`}
                 >
                   {!isUser && (
-                    <div className="floating-ai-avatar is-bot" aria-hidden="true">
-                      <Bot />
-                    </div>
+                    <span className="floating-ai-avatar is-bot" aria-hidden="true">
+                      SC
+                    </span>
                   )}
 
                   <div className={`floating-ai-bubble ${isUser ? 'is-user' : 'is-assistant'}`}>
@@ -263,9 +286,9 @@ export default function FloatingAI() {
 
             {isThinking && (
               <div id="floating-ai-thinking" className="floating-ai-msg-row is-assistant">
-                <div className="floating-ai-avatar is-bot" aria-hidden="true">
-                  <Bot />
-                </div>
+                <span className="floating-ai-avatar is-bot" aria-hidden="true">
+                  SC
+                </span>
                 <div className="floating-ai-bubble is-assistant">
                   <div className="floating-ai-loading-row">
                     <Loader2 className="spin" aria-hidden="true" />
@@ -287,6 +310,9 @@ export default function FloatingAI() {
 
           {/* Input Area */}
           <form id="floating-ai-form" onSubmit={handleSubmit}>
+            <label htmlFor="floating-ai-input" className="sr-only">
+              Ask StashCast AI
+            </label>
             <input
               id="floating-ai-input"
               ref={inputRef}
@@ -315,6 +341,7 @@ export default function FloatingAI() {
 
       {/* Floating Action Button */}
       <button
+        ref={toggleBtnRef}
         id="floating-ai-toggle-btn"
         type="button"
         className={isOpen ? 'is-open' : ''}

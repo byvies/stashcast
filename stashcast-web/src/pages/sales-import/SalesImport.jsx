@@ -12,72 +12,102 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { mlFetch } from '@/lib/api';
+import { readSheet } from 'read-excel-file/browser';
+import {
+  cleanCellText,
+  parseCSVText,
+  normalizeDate,
+  formatRawDateForDisplay,
+  parsePositiveQuantity,
+  parseOptionalNonNegativeNumber,
+  parseOptionalNonNegativeInt,
+  aggregateSalesListRows,
+} from './salesImportParsers';
 import './SalesImport.css';
 
 const PAGE_SIZE = 15;
+const CREATE_CATEGORY_VALUE = '__CREATE__';
+const DEFAULT_NEW_CATEGORY_MARKUP = '20';
 
-// Handles quoted CSV values (e.g. "Product, Special") cleanly
-function parseCSVLine(line) {
-  const result = [];
-  let current = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        current += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === ',' && !inQuotes) {
-      result.push(current.trim());
-      current = '';
-    } else {
-      current += ch;
-    }
-  }
-  result.push(current.trim());
-  return result;
+function escapeCsvValue(val) {
+  const str = String(val ?? '');
+  return str.includes(',') || str.includes('"') || str.includes('\n')
+    ? `"${str.replace(/"/g, '""')}"`
+    : str;
 }
 
-// Accepts YYYY-MM-DD, DD/MM/YYYY, or DD-MM-YYYY and returns YYYY-MM-DD
-function normalizeDate(raw) {
-  const val = String(raw || '').trim();
-  let year, month, day;
+function normalizeCategoryKey(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
 
-  const isoMatch = val.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
-  const dmyMatch = val.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+function stripSimplePlural(key) {
+  return key
+    .split(' ')
+    .map((word) => (word.length > 3 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word))
+    .join(' ');
+}
 
-  if (isoMatch) {
-    year = parseInt(isoMatch[1], 10);
-    month = parseInt(isoMatch[2], 10);
-    day = parseInt(isoMatch[3], 10);
-  } else if (dmyMatch) {
-    day = parseInt(dmyMatch[1], 10);
-    month = parseInt(dmyMatch[2], 10);
-    year = parseInt(dmyMatch[3], 10);
-  } else {
-    return null;
+function findMatchingCategory(rawCategory, categories) {
+  const key = normalizeCategoryKey(rawCategory);
+  if (!key) return null;
+
+  const exact = categories.find((cat) => normalizeCategoryKey(cat.category_name) === key);
+  if (exact) return exact;
+
+  const singularKey = stripSimplePlural(key);
+  return (
+    categories.find((cat) => stripSimplePlural(normalizeCategoryKey(cat.category_name)) === singularKey) ||
+    null
+  );
+}
+
+async function fetchAllProducts() {
+  const BATCH_SIZE = 1000;
+  const allProducts = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from('Product')
+      .select('product_id, product_name, product_price, cost_price, current_stock, category_id, Category(category_name)')
+      .order('product_id', { ascending: true })
+      .range(from, from + BATCH_SIZE - 1);
+
+    if (error) return { data: null, error };
+    const batch = data || [];
+    allProducts.push(...batch);
+    if (batch.length < BATCH_SIZE) break;
+    from += BATCH_SIZE;
   }
 
-  const dt = new Date(year, month - 1, day);
-  if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) {
-    return null;
-  }
+  allProducts.sort((a, b) =>
+    String(a.product_name || '').localeCompare(String(b.product_name || ''), undefined, {
+      sensitivity: 'base',
+    })
+  );
 
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return { data: allProducts, error: null };
 }
 
 export default function SalesImport() {
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [staffMap, setStaffMap] = useState({});
   const [managerId, setManagerId] = useState(1);
 
   // CSV Upload & Duplicate Check States
   const [fileName, setFileName] = useState('');
   const [parsedRows, setParsedRows] = useState([]);
+  const [hasCategoryColumn, setHasCategoryColumn] = useState(false);
+  const [unmatchedCategories, setUnmatchedCategories] = useState([]);
+  const [categoryMappings, setCategoryMappings] = useState({});
+  const [autoCreateProducts, setAutoCreateProducts] = useState(false);
+  const [aggregateDailyProducts, setAggregateDailyProducts] = useState(true);
+  const [isParsingFile, setIsParsingFile] = useState(false);
   const [existingDates, setExistingDates] = useState(new Set());
   const [isCheckingDuplicates, setIsCheckingDuplicates] = useState(false);
   const [skipDuplicateDates, setSkipDuplicateDates] = useState(true);
@@ -114,22 +144,27 @@ export default function SalesImport() {
   async function loadInitialData() {
     setIsLoading(true);
     setInitialError(null);
-    const [prodRes, staffRes, userRes] = await Promise.all([
+    const [prodRes, catRes, staffRes, userRes] = await Promise.all([
+      fetchAllProducts(),
       supabase
-        .from('Product')
-        .select('product_id, product_name, product_price, current_stock')
-        .order('product_name'),
+        .from('Category')
+        .select('category_id, category_name, markup_percent')
+        .order('category_id'),
       supabase.from('Salesman').select('salesman_id, full_name, email, role'),
       supabase.auth.getUser(),
     ]);
 
-    if (prodRes.error || staffRes.error) {
+    if (prodRes.error || catRes.error || staffRes.error) {
       setInitialError(
-        prodRes.error?.message || staffRes.error?.message || 'Could not load catalog from Supabase.'
+        prodRes.error?.message ||
+          catRes.error?.message ||
+          staffRes.error?.message ||
+          'Could not load catalog from Supabase.'
       );
     }
 
     if (prodRes.data) setProducts(prodRes.data);
+    if (catRes.data) setCategories(catRes.data);
 
     if (staffRes.data) {
       const lookup = {};
@@ -139,7 +174,7 @@ export default function SalesImport() {
       setStaffMap(lookup);
 
       const email = userRes?.data?.user?.email;
-      const matched = staffRes.data.find((s) => s.email === email);
+      const matched = staffRes.data.find((s) => s.email?.toLowerCase() === email?.toLowerCase());
       if (matched?.salesman_id) setManagerId(matched.salesman_id);
     }
 
@@ -213,20 +248,22 @@ export default function SalesImport() {
     const fmt = (offsetDays) => {
       const d = new Date(today);
       d.setDate(d.getDate() - offsetDays);
-      return d.toISOString().slice(0, 10);
+      return d.toLocaleDateString('en-CA');
     };
 
     const sampleProducts = products.slice(0, 4);
-    const rows = ['sale_date,product_name,quantity_sold'];
+    const rows = ['sale_date,product_name,category,quantity_sold'];
 
     if (sampleProducts.length > 0) {
       sampleProducts.forEach((p, idx) => {
-        const safeName = p.product_name.includes(',') ? `"${p.product_name}"` : p.product_name;
-        rows.push(`${fmt(idx % 2)},${safeName},${10 + idx * 5}`);
+        const catName = p.Category?.category_name || categories[0]?.category_name || 'General';
+        rows.push(
+          `${fmt(idx % 2)},${escapeCsvValue(p.product_name)},${escapeCsvValue(catName)},${10 + idx * 5}`
+        );
       });
     } else {
-      rows.push(`${fmt(1)},Mineral Water 500ml,25`);
-      rows.push(`${fmt(1)},White Sandwich Bread 400g,18`);
+      rows.push(`${fmt(1)},Mineral Water 500ml,Beverages & Confectionery,25`);
+      rows.push(`${fmt(1)},White Sandwich Bread 400g,Pantry & Dry Staples,18`);
     }
 
     const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -243,47 +280,83 @@ export default function SalesImport() {
     if (uniqueDates.length === 0) return new Set();
     const foundDates = new Set();
 
-    // Query in chunks of 100 dates so it works even for multi-year CSV files
+    // Query in chunks of 100 dates and paginate each chunk so >1,000 receipts never truncate
     const CHUNK_SIZE = 100;
+    const PAGE = 1000;
     for (let i = 0; i < uniqueDates.length; i += CHUNK_SIZE) {
       const chunk = uniqueDates.slice(i, i + CHUNK_SIZE);
-      const { data } = await supabase.from('Sales').select('sale_date').in('sale_date', chunk);
+      let from = 0;
+      while (true) {
+        const { data, error } = await supabase
+          .from('Sales')
+          .select('sale_date')
+          .in('sale_date', chunk)
+          .order('sales_id', { ascending: true })
+          .range(from, from + PAGE - 1);
 
-      (data || []).forEach((row) => {
-        if (row.sale_date) foundDates.add(row.sale_date);
-      });
+        if (error) throw error;
+        const rows = data || [];
+        rows.forEach((row) => {
+          if (row.sale_date) foundDates.add(row.sale_date);
+        });
+        if (rows.length < PAGE) break;
+        from += PAGE;
+      }
     }
 
     return foundDates;
   }
 
   // --- 2. PARSE, VALIDATE & CHECK DUPLICATES ---
-  function handleFileChange(e) {
+  async function handleFileChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setStatusMessage(null);
     setFileName(file.name);
+    setHasCategoryColumn(false);
+    setUnmatchedCategories([]);
+    setCategoryMappings({});
     setExistingDates(new Set());
 
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const rawText = String(event.target?.result || '').replace(/^\uFEFF/, '');
-      const lines = rawText
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0);
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith('.xls')) {
+      setParsedRows([]);
+      setStatusMessage({
+        type: 'error',
+        text: 'Legacy .xls files are not supported. Please save the file as .xlsx or .csv and upload again.',
+      });
+      return;
+    }
 
-      if (lines.length < 2) {
+    setIsParsingFile(true);
+    let parsed;
+
+    try {
+      let grid;
+      if (lowerName.endsWith('.xlsx')) {
+        grid = await readSheet(file);
+      } else {
+        const rawText = await file.text();
+        grid = parseCSVText(rawText);
+      }
+
+      const headerRowIdx = grid.findIndex(
+        (row) => Array.isArray(row) && row.some((cell) => cleanCellText(cell).length > 0)
+      );
+
+      if (headerRowIdx === -1) {
         setParsedRows([]);
         setStatusMessage({
           type: 'error',
-          text: 'CSV file must have a header row and at least one sales row.',
+          text: 'The uploaded file must contain a header row and at least one sales row.',
         });
         return;
       }
 
-      const headers = parseCSVLine(lines[0]).map((h) => h.toLowerCase().replace(/\s+/g, '_'));
+      const headers = grid[headerRowIdx].map((h) =>
+        cleanCellText(h).toLowerCase().replace(/\s+/g, '_')
+      );
       const dateIdx = headers.findIndex((h) =>
         ['sale_date', 'date', 'transaction_date'].includes(h)
       );
@@ -291,85 +364,325 @@ export default function SalesImport() {
         ['product_name', 'product', 'item', 'item_name'].includes(h)
       );
       const qtyIdx = headers.findIndex((h) => ['quantity_sold', 'quantity', 'qty'].includes(h));
+      const catIdx = headers.findIndex((h) =>
+        ['category', 'category_name', 'product_category', 'cat'].includes(h)
+      );
+      const costIdx = headers.findIndex((h) => ['cost_price', 'cost', 'unit_cost'].includes(h));
+      const priceIdx = headers.findIndex((h) =>
+        ['unit_price', 'product_price', 'selling_price', 'price'].includes(h)
+      );
+      const stockIdx = headers.findIndex((h) =>
+        ['current_stock', 'stock', 'initial_stock'].includes(h)
+      );
+      const reorderIdx = headers.findIndex((h) => ['reorder_level', 'min_stock'].includes(h));
 
       if (dateIdx === -1 || prodIdx === -1 || qtyIdx === -1) {
         setParsedRows([]);
         setStatusMessage({
           type: 'error',
-          text: 'Missing required columns. Your CSV header must include: sale_date, product_name, quantity_sold.',
+          text: 'Missing required columns. Your .xlsx or .csv header must include: sale_date, product_name, quantity_sold.',
         });
         return;
       }
 
+      setHasCategoryColumn(catIdx !== -1);
+
       const productMap = {};
       products.forEach((p) => {
-        productMap[p.product_name.trim().toLowerCase()] = p;
+        productMap[cleanCellText(p.product_name).toLowerCase()] = p;
       });
 
-      const validated = lines.slice(1).map((line, index) => {
-        const cols = parseCSVLine(line);
-        const rawDate = cols[dateIdx] || '';
-        const rawProduct = cols[prodIdx] || '';
-        const rawQty = cols[qtyIdx] || '';
+      const unmatchedMap = {};
+      parsed = [];
 
-        const errors = [];
-        const cleanDate = normalizeDate(rawDate);
-        if (!cleanDate) errors.push('Invalid date');
-
-        const matchedProduct = productMap[rawProduct.trim().toLowerCase()];
-        if (!matchedProduct) errors.push('Product not found in catalog');
-
-        const qty = parseInt(rawQty, 10);
-        if (isNaN(qty) || qty <= 0 || String(qty) !== rawQty.trim()) {
-          errors.push('Quantity must be a whole number > 0');
+      for (let rowIndex = headerRowIdx + 1; rowIndex < grid.length; rowIndex++) {
+        const cols = grid[rowIndex];
+        if (!Array.isArray(cols) || cols.every((cell) => cleanCellText(cell).length === 0)) {
+          continue;
         }
 
-        const unitPrice = matchedProduct ? Number(matchedProduct.product_price || 0) : 0;
-        const subtotal = errors.length === 0 ? parseFloat((qty * unitPrice).toFixed(2)) : 0;
+        const rawDateCell = cols[dateIdx];
+        const rawDate = formatRawDateForDisplay(rawDateCell);
+        const rawProduct = cleanCellText(cols[prodIdx]);
+        const { rawQty, qty, qtyValid } = parsePositiveQuantity(cols[qtyIdx]);
+        const rawCategory = catIdx !== -1 ? cleanCellText(cols[catIdx]) : '';
+        const rawCategoryKey = normalizeCategoryKey(rawCategory);
+        const matchedCategory = rawCategory ? findMatchingCategory(rawCategory, categories) : null;
+        const matchedProduct = productMap[rawProduct.toLowerCase()] || null;
 
-        return {
-          rowNumber: index + 2,
+        const csvCost = costIdx !== -1 ? parseOptionalNonNegativeNumber(cols[costIdx]) : null;
+        const csvUnitPrice = priceIdx !== -1 ? parseOptionalNonNegativeNumber(cols[priceIdx]) : null;
+        const csvStock = stockIdx !== -1 ? parseOptionalNonNegativeInt(cols[stockIdx]) : null;
+        const csvReorder = reorderIdx !== -1 ? parseOptionalNonNegativeInt(cols[reorderIdx]) : null;
+
+        if (!matchedProduct && rawCategoryKey && !matchedCategory) {
+          if (!unmatchedMap[rawCategoryKey]) {
+            unmatchedMap[rawCategoryKey] = {
+              key: rawCategoryKey,
+              displayName: rawCategory,
+              rowCount: 0,
+              productSet: new Set(),
+            };
+          }
+          unmatchedMap[rawCategoryKey].rowCount += 1;
+          if (rawProduct) {
+            unmatchedMap[rawCategoryKey].productSet.add(rawProduct.toLowerCase());
+          }
+        }
+
+        parsed.push({
+          rowNumber: rowIndex + 1,
           rawDate,
-          sale_date: cleanDate,
-          product_name: matchedProduct ? matchedProduct.product_name : rawProduct,
-          product_id: matchedProduct ? matchedProduct.product_id : null,
-          quantity_sold: isNaN(qty) ? rawQty : qty,
-          unit_price: unitPrice,
-          subtotal,
-          isValid: errors.length === 0,
-          errorText: errors.join('; '),
+          sale_date: normalizeDate(rawDateCell),
+          rawProduct,
+          matchedProduct,
+          rawCategory,
+          rawCategoryKey,
+          matchedCategory,
+          rawQty,
+          qty,
+          qtyValid,
+          csvCost,
+          csvUnitPrice,
+          csvStock,
+          csvReorder,
+        });
+      }
+
+      if (parsed.length === 0) {
+        setParsedRows([]);
+        setStatusMessage({
+          type: 'error',
+          text: 'The uploaded file must contain a header row and at least one sales row.',
+        });
+        return;
+      }
+
+      const unmatchedList = Object.values(unmatchedMap).map(
+        ({ key, displayName, rowCount, productSet }) => ({
+          key,
+          displayName,
+          rowCount,
+          productCount: productSet.size,
+        })
+      );
+
+      const defaultTargetId = categories[0] ? String(categories[0].category_id) : '';
+      const initialMappings = {};
+      unmatchedList.forEach((item) => {
+        initialMappings[item.key] = {
+          mode: 'create',
+          targetCategoryId: defaultTargetId,
+          markupPercent: DEFAULT_NEW_CATEGORY_MARKUP,
         };
       });
 
-      setParsedRows(validated);
+      setUnmatchedCategories(unmatchedList);
+      setCategoryMappings(initialMappings);
+      setParsedRows(parsed);
+    } catch (err) {
+      console.error('Sales file parse error:', err);
+      setParsedRows([]);
+      setStatusMessage({
+        type: 'error',
+        text: `Could not read file: ${err?.message || 'Make sure it is a valid .xlsx or .csv file.'}`,
+      });
+      return;
+    } finally {
+      setIsParsingFile(false);
+    }
 
-      // Check Supabase for any sale dates that already exist
-      const uniqueValidDates = [
-        ...new Set(validated.filter((r) => r.sale_date).map((r) => r.sale_date)),
-      ];
-      setIsCheckingDuplicates(true);
+    // Check Supabase for any sale dates that already exist
+    const uniqueValidDates = [
+      ...new Set(parsed.filter((r) => r.sale_date).map((r) => r.sale_date)),
+    ];
+    setIsCheckingDuplicates(true);
+    try {
       const duplicatesFound = await checkExistingDatesInDB(uniqueValidDates);
       setExistingDates(duplicatesFound);
+    } catch (err) {
+      console.error('Duplicate date check error:', err);
+      setExistingDates(new Set());
+      setStatusMessage({
+        type: 'error',
+        text: `Could not verify existing sales dates: ${err?.message || 'Check your Supabase connection.'}`,
+      });
+    } finally {
       setIsCheckingDuplicates(false);
-    };
-
-    reader.readAsText(file);
+    }
   }
 
   function handleClearFile() {
     setFileName('');
     setParsedRows([]);
+    setHasCategoryColumn(false);
+    setUnmatchedCategories([]);
+    setCategoryMappings({});
     setExistingDates(new Set());
     setStatusMessage(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
 
-  // --- COMPUTE EFFECTIVE IMPORTABLE ROWS ---
+  function handleCategoryActionChange(categoryKey, selectedValue) {
+    setCategoryMappings((prev) => {
+      const current = prev[categoryKey] || {
+        mode: 'create',
+        targetCategoryId: categories[0] ? String(categories[0].category_id) : '',
+        markupPercent: DEFAULT_NEW_CATEGORY_MARKUP,
+      };
+      if (selectedValue === CREATE_CATEGORY_VALUE) {
+        return { ...prev, [categoryKey]: { ...current, mode: 'create' } };
+      }
+      return {
+        ...prev,
+        [categoryKey]: { ...current, mode: 'map', targetCategoryId: selectedValue },
+      };
+    });
+  }
+
+  function handleCategoryMarkupChange(categoryKey, value) {
+    setCategoryMappings((prev) => {
+      const current = prev[categoryKey] || {
+        mode: 'create',
+        targetCategoryId: categories[0] ? String(categories[0].category_id) : '',
+        markupPercent: DEFAULT_NEW_CATEGORY_MARKUP,
+      };
+      return { ...prev, [categoryKey]: { ...current, markupPercent: value } };
+    });
+  }
+
+  // --- COMPUTE EFFECTIVE IMPORTABLE ROWS (reacts live to mapping & option toggles) ---
+  const categoryById = {};
+  categories.forEach((cat) => {
+    categoryById[String(cat.category_id)] = cat;
+  });
+
+  const unmatchedByKey = {};
+  unmatchedCategories.forEach((item) => {
+    unmatchedByKey[item.key] = item;
+  });
+
   const rowsWithStatus = parsedRows.map((row) => {
+    let resolvedCategory = null;
+
+    if (row.matchedProduct) {
+      const existingCat = categoryById[String(row.matchedProduct.category_id)];
+      if (existingCat) {
+        resolvedCategory = {
+          type: 'existing',
+          categoryId: existingCat.category_id,
+          name: existingCat.category_name,
+          markup: Number(existingCat.markup_percent || 0),
+          isMapped: false,
+        };
+      }
+    } else if (row.matchedCategory) {
+      resolvedCategory = {
+        type: 'existing',
+        categoryId: row.matchedCategory.category_id,
+        name: row.matchedCategory.category_name,
+        markup: Number(row.matchedCategory.markup_percent || 0),
+        isMapped: false,
+      };
+    } else if (row.rawCategoryKey && categoryMappings[row.rawCategoryKey]) {
+      const mapping = categoryMappings[row.rawCategoryKey];
+      if (mapping.mode === 'map') {
+        const target = categoryById[String(mapping.targetCategoryId)];
+        if (target) {
+          resolvedCategory = {
+            type: 'existing',
+            categoryId: target.category_id,
+            name: target.category_name,
+            markup: Number(target.markup_percent || 0),
+            isMapped: true,
+            sourceCategory: row.rawCategory,
+          };
+        }
+      } else {
+        const parsedMarkup = parseFloat(mapping.markupPercent);
+        const markupValid = !isNaN(parsedMarkup) && parsedMarkup >= 0 && parsedMarkup <= 500;
+        resolvedCategory = {
+          type: 'new',
+          key: row.rawCategoryKey,
+          name: unmatchedByKey[row.rawCategoryKey]?.displayName || row.rawCategory,
+          markup: markupValid ? parsedMarkup : 0,
+          markupInvalid: !markupValid,
+        };
+      }
+    } else if (categories[0]) {
+      resolvedCategory = {
+        type: 'existing',
+        categoryId: categories[0].category_id,
+        name: categories[0].category_name,
+        markup: Number(categories[0].markup_percent || 0),
+        isMapped: false,
+      };
+    }
+
+    const errors = [];
+    if (!row.sale_date) errors.push('Invalid date');
+    if (!row.rawProduct) errors.push('Missing product name');
+    if (!row.matchedProduct && !autoCreateProducts) {
+      errors.push('Product not found in catalog');
+    }
+    if (!row.matchedProduct && autoCreateProducts && !resolvedCategory) {
+      errors.push('No category available for new product');
+    }
+    if (autoCreateProducts && resolvedCategory?.markupInvalid) {
+      errors.push('Invalid markup % for new category');
+    }
+    if (!row.qtyValid) errors.push('Quantity must be a whole number > 0');
+    if (row.csvCost !== null && isNaN(row.csvCost)) errors.push('Invalid cost price');
+    if (row.csvUnitPrice !== null && isNaN(row.csvUnitPrice)) errors.push('Invalid unit price');
+
+    const isNewProduct = !row.matchedProduct && autoCreateProducts;
+    const categoryChangedOnExisting = false;
+
+    let unitPrice = 0;
+    let resolvedCostPrice = 0;
+
+    if (row.matchedProduct) {
+      unitPrice = Number(row.matchedProduct.product_price || 0);
+      resolvedCostPrice = Number(row.matchedProduct.cost_price || 0);
+    } else if (isNewProduct) {
+      const markup = resolvedCategory ? resolvedCategory.markup : 0;
+      const hasValidCost = row.csvCost !== null && !isNaN(row.csvCost);
+      const hasValidPrice = row.csvUnitPrice !== null && !isNaN(row.csvUnitPrice);
+
+      if (hasValidCost) {
+        resolvedCostPrice = row.csvCost;
+        unitPrice = hasValidPrice
+          ? row.csvUnitPrice
+          : parseFloat((row.csvCost * (1 + markup / 100)).toFixed(2));
+      } else if (hasValidPrice) {
+        unitPrice = row.csvUnitPrice;
+        resolvedCostPrice = parseFloat((row.csvUnitPrice / (1 + markup / 100)).toFixed(2));
+      }
+    }
+
+    const isValid = errors.length === 0;
+    const subtotal = isValid ? parseFloat((row.qty * unitPrice).toFixed(2)) : 0;
     const isDuplicateDate = Boolean(row.sale_date && existingDates.has(row.sale_date));
-    const willSkipAsDuplicate = row.isValid && isDuplicateDate && skipDuplicateDates;
-    const willImport = row.isValid && !willSkipAsDuplicate;
-    return { ...row, isDuplicateDate, willSkipAsDuplicate, willImport };
+    const willSkipAsDuplicate = isValid && isDuplicateDate && skipDuplicateDates;
+    const willImport = isValid && !willSkipAsDuplicate;
+
+    return {
+      ...row,
+      product_name: row.matchedProduct ? row.matchedProduct.product_name : row.rawProduct,
+      product_id: row.matchedProduct ? row.matchedProduct.product_id : null,
+      quantity_sold: row.qtyValid ? row.qty : row.rawQty,
+      unit_price: unitPrice,
+      resolvedCostPrice,
+      resolvedCategory,
+      isNewProduct,
+      categoryChangedOnExisting,
+      subtotal,
+      isValid,
+      errorText: errors.join('; '),
+      isDuplicateDate,
+      willSkipAsDuplicate,
+      willImport,
+    };
   });
 
   const rowsToImport = rowsWithStatus.filter((r) => r.willImport);
@@ -377,15 +690,220 @@ export default function SalesImport() {
   const invalidRows = rowsWithStatus.filter((r) => !r.isValid);
   const uniqueImportDatesCount = new Set(rowsToImport.map((r) => r.sale_date)).size;
   const previewRevenue = rowsToImport.reduce((sum, r) => sum + r.subtotal, 0);
+  const aggregatedImportCount = aggregateDailyProducts
+    ? new Set(
+        rowsToImport.map(
+          (row) =>
+            `${row.sale_date}::${
+              row.product_id ? `id:${row.product_id}` : `name:${row.product_name.trim().toLowerCase()}`
+            }`
+        )
+      ).size
+    : rowsToImport.length;
 
-  // --- 3. SAVE IMPORTABLE ROWS TO SUPABASE (Sales + Sales_List) ---
+  const newCategoriesToCreateMap = {};
+  const newProductNamesSet = new Set();
+  rowsToImport.forEach((row) => {
+    if (row.resolvedCategory?.type === 'new') {
+      newCategoriesToCreateMap[row.resolvedCategory.key] = row.resolvedCategory;
+    }
+    if (row.isNewProduct && row.product_name) {
+      newProductNamesSet.add(row.product_name.toLowerCase());
+    }
+  });
+  const newCategoriesToCreate = Object.values(newCategoriesToCreateMap);
+  const newProductsToCreateCount = newProductNamesSet.size;
+  const hasInvalidMarkupMapping =
+    autoCreateProducts &&
+    unmatchedCategories.some((item) => {
+    const mapping = categoryMappings[item.key];
+    if (!mapping || mapping.mode !== 'create') return false;
+    const val = parseFloat(mapping.markupPercent);
+    const isInvalid = isNaN(val) || val < 0 || val > 500;
+    if (!isInvalid) return false;
+    return rowsWithStatus.some(
+      (r) =>
+        r.rawCategoryKey === item.key &&
+        !(r.sale_date && existingDates.has(r.sale_date) && skipDuplicateDates)
+    );
+  });
+  const showCategoryColumn = hasCategoryColumn || newProductsToCreateCount > 0;
+
+// --- 3. SAVE IMPORTABLE ROWS TO SUPABASE (Category -> Product -> Sales -> Sales_List) ---
   async function handleConfirmImport() {
-    if (rowsToImport.length === 0) return;
+    if (rowsToImport.length === 0 || hasInvalidMarkupMapping) return;
 
     setIsImporting(true);
     setStatusMessage(null);
 
     try {
+      // Step 1: Insert any new Category rows referenced by importable rows
+      const createdCategoryIdByKey = {};
+      if (newCategoriesToCreate.length > 0) {
+        const categoryPayloads = newCategoriesToCreate.map((cat) => ({
+          category_name: cat.name,
+          markup_percent: cat.markup,
+        }));
+
+        let { data: catData, error: catError } = await supabase
+          .from('Category')
+          .insert(categoryPayloads)
+          .select('category_id, category_name, markup_percent');
+
+        if (catError && catError.code === '23505') {
+          const { data: maxCatRow } = await supabase
+            .from('Category')
+            .select('category_id')
+            .order('category_id', { ascending: false })
+            .limit(1);
+
+          const startCatId = (maxCatRow?.[0]?.category_id || 0) + 1;
+          const explicitCategoryPayloads = categoryPayloads.map((p, idx) => ({
+            category_id: startCatId + idx,
+            ...p,
+          }));
+
+          const retry = await supabase
+            .from('Category')
+            .insert(explicitCategoryPayloads)
+            .select('category_id, category_name, markup_percent');
+
+          catData = retry.data;
+          catError = retry.error;
+        }
+
+        if (catError) throw catError;
+
+        (catData || []).forEach((insertedCat) => {
+          createdCategoryIdByKey[normalizeCategoryKey(insertedCat.category_name)] =
+            insertedCat.category_id;
+        });
+      }
+
+      const resolveFinalCategoryId = (row) => {
+        if (!row.resolvedCategory) return null;
+        if (row.resolvedCategory.type === 'new') {
+          return createdCategoryIdByKey[row.resolvedCategory.key] ?? null;
+        }
+        return row.resolvedCategory.categoryId ?? null;
+      };
+
+      // Step 2: Insert any new Product rows referenced by importable rows (deduplicated by name)
+      const createdProductIdByName = {};
+      const createdProductStockById = {};
+      const newProductPayloadMap = {};
+
+      rowsToImport.forEach((row) => {
+        if (!row.isNewProduct) return;
+        const nameKey = row.product_name.trim().toLowerCase();
+        const existing = newProductPayloadMap[nameKey];
+        if (!existing) {
+          newProductPayloadMap[nameKey] = {
+            product_name: row.product_name.trim(),
+            category_id: resolveFinalCategoryId(row),
+            previous_cost_price: row.resolvedCostPrice,
+            cost_price: row.resolvedCostPrice,
+            product_price: row.unit_price,
+            current_stock: row.csvStock !== null && !isNaN(row.csvStock) ? row.csvStock : 0,
+            reorder_level: row.csvReorder !== null && !isNaN(row.csvReorder) ? row.csvReorder : 30,
+          };
+          return;
+        }
+        if (existing.product_price === 0 && row.unit_price > 0) {
+          existing.product_price = row.unit_price;
+          existing.cost_price = row.resolvedCostPrice;
+          existing.previous_cost_price = row.resolvedCostPrice;
+        }
+        if (existing.current_stock === 0 && row.csvStock !== null && !isNaN(row.csvStock) && row.csvStock > 0) {
+          existing.current_stock = row.csvStock;
+        }
+      });
+
+      const newProductPayloads = Object.values(newProductPayloadMap);
+      if (newProductPayloads.length > 0) {
+        const PROD_CHUNK_SIZE = 500;
+        let needsExplicitProdIds = false;
+        let nextProdId = 1;
+
+        for (let i = 0; i < newProductPayloads.length; i += PROD_CHUNK_SIZE) {
+          const chunk = newProductPayloads.slice(i, i + PROD_CHUNK_SIZE);
+          let prodData = null;
+
+          if (!needsExplicitProdIds) {
+            const { data, error: prodError } = await supabase
+              .from('Product')
+              .insert(chunk)
+              .select('product_id, product_name, current_stock');
+
+            if (prodError && prodError.code === '23505') {
+              needsExplicitProdIds = true;
+              const { data: maxProdRow } = await supabase
+                .from('Product')
+                .select('product_id')
+                .order('product_id', { ascending: false })
+                .limit(1);
+              nextProdId = (maxProdRow?.[0]?.product_id || 0) + 1;
+            } else if (prodError) {
+              throw prodError;
+            } else {
+              prodData = data;
+            }
+          }
+
+          if (needsExplicitProdIds) {
+            const explicitChunk = chunk.map((p) => ({
+              product_id: nextProdId++,
+              ...p,
+            }));
+
+            const { data: retryData, error: retryProdErr } = await supabase
+              .from('Product')
+              .insert(explicitChunk)
+              .select('product_id, product_name, current_stock');
+
+            if (retryProdErr) throw retryProdErr;
+            prodData = retryData;
+          }
+
+          (prodData || []).forEach((insertedProd) => {
+            createdProductIdByName[insertedProd.product_name.trim().toLowerCase()] =
+              insertedProd.product_id;
+            createdProductStockById[insertedProd.product_id] = Number(
+              insertedProd.current_stock || 0
+            );
+          });
+        }
+      }
+
+      // Step 3: Update category_id on existing products whose resolved CSV category changed
+      const existingProductCategoryUpdates = {};
+      rowsToImport.forEach((row) => {
+        if (!row.categoryChangedOnExisting || !row.product_id) return;
+        const finalCatId = resolveFinalCategoryId(row);
+        if (finalCatId !== null) {
+          existingProductCategoryUpdates[row.product_id] = finalCatId;
+        }
+      });
+
+      const recategorizedEntries = Object.entries(existingProductCategoryUpdates);
+      if (recategorizedEntries.length > 0) {
+        const UPDATE_BATCH_SIZE = 25;
+        for (let i = 0; i < recategorizedEntries.length; i += UPDATE_BATCH_SIZE) {
+          const batch = recategorizedEntries.slice(i, i + UPDATE_BATCH_SIZE);
+          const updateResults = await Promise.all(
+            batch.map(([pid, categoryId]) =>
+              supabase
+                .from('Product')
+                .update({ category_id: categoryId })
+                .eq('product_id', Number(pid))
+            )
+          );
+          const failedUpdate = updateResults.find((res) => res.error);
+          if (failedUpdate) throw failedUpdate.error;
+        }
+      }
+
+      // Step 4: Insert Sales and Sales_List
       const groupedByDate = {};
       rowsToImport.forEach((row) => {
         if (!groupedByDate[row.sale_date]) {
@@ -440,12 +958,20 @@ export default function SalesImport() {
         dateToSalesId[s.sale_date] = s.sales_id;
       });
 
-      const salesListPayloads = rowsToImport.map((row) => ({
-        sales_id: dateToSalesId[row.sale_date],
-        product_id: row.product_id,
-        quantity_sold: row.quantity_sold,
-        subtotal: row.subtotal,
+      const resolvedRowsForList = rowsToImport.map((row) => ({
+        ...row,
+        finalProductId:
+          row.product_id || createdProductIdByName[row.product_name.trim().toLowerCase()],
       }));
+
+      const salesListPayloads = aggregateDailyProducts
+        ? aggregateSalesListRows(resolvedRowsForList, dateToSalesId)
+        : resolvedRowsForList.map((row) => ({
+            sales_id: dateToSalesId[row.sale_date],
+            product_id: row.finalProductId,
+            quantity_sold: row.quantity_sold,
+            subtotal: row.subtotal,
+          }));
 
       // Insert Sales_List in chunks of 500 (with sequence fallback)
       const CHUNK_SIZE = 500;
@@ -480,30 +1006,61 @@ export default function SalesImport() {
         }
       }
 
-      // Optional: Deduct imported quantities from live stock
+      // Optional: Deduct imported quantities from fresh live stock and verify errors
       if (deductStock) {
         const qtyByProductId = {};
-        rowsToImport.forEach((row) => {
-          qtyByProductId[row.product_id] =
-            (qtyByProductId[row.product_id] || 0) + row.quantity_sold;
+        resolvedRowsForList.forEach((row) => {
+          qtyByProductId[row.finalProductId] =
+            (qtyByProductId[row.finalProductId] || 0) + row.quantity_sold;
         });
 
-        await Promise.all(
-          Object.entries(qtyByProductId).map(([pid, deductedQty]) => {
-            const prod = products.find((p) => String(p.product_id) === String(pid));
-            const current = Number(prod?.current_stock || 0);
-            const newStock = Math.max(0, current - deductedQty);
-            return supabase
-              .from('Product')
-              .update({ current_stock: newStock })
-              .eq('product_id', Number(pid));
-          })
-        );
+        const productIdsToDeduct = Object.keys(qtyByProductId).map((id) => Number(id));
+        const freshStockById = { ...createdProductStockById };
+        const FETCH_CHUNK = 500;
+        for (let i = 0; i < productIdsToDeduct.length; i += FETCH_CHUNK) {
+          const idChunk = productIdsToDeduct.slice(i, i + FETCH_CHUNK);
+          const { data: latestProds, error: latestStockErr } = await supabase
+            .from('Product')
+            .select('product_id, current_stock')
+            .in('product_id', idChunk);
+          if (latestStockErr) throw latestStockErr;
+          (latestProds || []).forEach((p) => {
+            freshStockById[p.product_id] = Number(p.current_stock || 0);
+          });
+        }
+
+        const stockEntries = Object.entries(qtyByProductId);
+        const UPDATE_BATCH_SIZE = 25;
+        for (let i = 0; i < stockEntries.length; i += UPDATE_BATCH_SIZE) {
+          const batch = stockEntries.slice(i, i + UPDATE_BATCH_SIZE);
+          const stockResults = await Promise.all(
+            batch.map(([pid, deductedQty]) => {
+              const current = Number(freshStockById[pid] || 0);
+              const newStock = Math.max(0, current - deductedQty);
+              return supabase
+                .from('Product')
+                .update({ current_stock: newStock })
+                .eq('product_id', Number(pid));
+            })
+          );
+          const failedStock = stockResults.find((res) => res.error);
+          if (failedStock) throw failedStock.error;
+        }
       }
 
       const importedCount = rowsToImport.length;
       const skippedCount = skippedDuplicateRows.length;
+      const createdCatCount = Object.keys(createdCategoryIdByKey).length;
+      const createdProdCount = Object.keys(createdProductIdByName).length;
+      const recategorizedCount = recategorizedEntries.length;
       const importedRevenue = previewRevenue;
+
+      const extras = [];
+      if (createdCatCount > 0) extras.push(`created ${createdCatCount} new category(ies)`);
+      if (createdProdCount > 0) extras.push(`added ${createdProdCount} new product(s)`);
+      if (recategorizedCount > 0) extras.push(`updated category for ${recategorizedCount} product(s)`);
+      if (skippedCount > 0) extras.push(`skipped ${skippedCount} duplicate-date row(s)`);
+      if (deductStock) extras.push('updated live stock');
 
       handleClearFile();
       setSaleItemsCache({});
@@ -511,18 +1068,24 @@ export default function SalesImport() {
       setCurrentPage(1);
       await loadInitialData();
       await fetchSalesHistory(1, filterFromDate, filterToDate);
+      mlFetch('/forecast-all?refresh=true').catch(() => {});
+
+      const summaryCountText =
+        aggregateDailyProducts && salesListPayloads.length < importedCount
+          ? `${salesListPayloads.length} daily line items (aggregated from ${importedCount} uploaded rows)`
+          : `${importedCount} sales line items`;
 
       setStatusMessage({
         type: 'success',
-        text: `Imported ${importedCount} sales line items across ${saleDates.length} day(s) (RM ${importedRevenue.toFixed(2)})${
-          skippedCount > 0 ? `. Skipped ${skippedCount} duplicate-date row(s)` : ''
-        }${deductStock ? ' and updated live stock' : ''}.`,
+        text: `Imported ${summaryCountText} across ${saleDates.length} day(s) (RM ${importedRevenue.toFixed(2)})${
+          extras.length > 0 ? `. Also ${extras.join(', ')}` : ''
+        }.`,
       });
     } catch (err) {
       console.error('Sales import error:', err);
       setStatusMessage({
         type: 'error',
-        text: `Import failed: ${err.message || 'Check Supabase permissions for Sales and Sales_List.'}`,
+        text: `Import failed: ${err.message || 'Check Supabase permissions for Category, Product, Sales, and Sales_List.'}`,
       });
     }
 
@@ -603,11 +1166,11 @@ export default function SalesImport() {
         </div>
       )}
 
-      {/* Section 1: CSV Upload & Duplicate Protection */}
+      {/* Section 1: Sales File Upload & Duplicate Protection */}
       <div id="sales-import-upload-card" className="card">
         <div className="card-header">
           <div>
-            <h3 className="card-title">Upload sales CSV</h3>
+            <h3 className="card-title">Upload sales file</h3>
             <p className="card-description">
               Validate columns and check for existing dates before writing to Supabase
             </p>
@@ -617,21 +1180,23 @@ export default function SalesImport() {
         <div id="sales-import-dropzone">
           <Upload className="sales-import-dropzone-icon" aria-hidden="true" />
           <div id="sales-import-dropzone-title">
-            {fileName ? `Selected file: ${fileName}` : 'Choose a sales CSV file to upload'}
+            {fileName ? `Selected file: ${fileName}` : 'Choose a sales .xlsx or .csv file to upload'}
           </div>
           <p id="sales-import-dropzone-hint">
-            <strong>Important:</strong> Required columns are <code>sale_date</code> (YYYY-MM-DD or DD/MM/YYYY),{' '}
-            <code>product_name</code>, and <code>quantity_sold</code>.
+            <strong>Important:</strong> Accepts <code>.xlsx</code> or <code>.csv</code>. Required columns:{' '}
+            <code>sale_date</code> (Excel date, YYYY-MM-DD, or DD/MM/YYYY), <code>product_name</code>, and{' '}
+            <code>quantity_sold</code>. Optional: <code>category</code>, <code>cost_price</code>,{' '}
+            <code>unit_price</code>.
           </p>
           <div id="sales-import-file-controls">
             <label htmlFor="sales-import-file-input" className="sr-only">
-              Choose sales CSV file
+              Choose sales .xlsx or .csv file
             </label>
             <input
               id="sales-import-file-input"
               ref={fileInputRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
               onChange={handleFileChange}
             />
             {fileName && (
@@ -681,22 +1246,164 @@ export default function SalesImport() {
               </span>
             </span>
           </label>
+
+          <label id="sales-import-auto-create-option" className="sales-import-option-label">
+            <input
+              id="sales-import-auto-create-checkbox"
+              className="sales-import-checkbox"
+              type="checkbox"
+              checked={autoCreateProducts}
+              onChange={(e) => setAutoCreateProducts(e.target.checked)}
+            />
+            <span>
+              <strong>Auto-create products not in catalog</strong>
+              <span className="sales-import-option-desc">
+                Adds missing CSV products to Inventory using their mapped or new category.
+              </span>
+            </span>
+          </label>
+
+          <label id="sales-import-aggregate-daily-option" className="sales-import-option-label">
+            <input
+              id="sales-import-aggregate-daily-checkbox"
+              className="sales-import-checkbox"
+              type="checkbox"
+              checked={aggregateDailyProducts}
+              onChange={(e) => setAggregateDailyProducts(e.target.checked)}
+            />
+            <span>
+              <strong>Aggregate same-day product sales (recommended)</strong>
+              <span className="sales-import-option-desc">
+                Combines multiple receipts for the same product on the same day into one daily line item.
+              </span>
+            </span>
+          </label>
         </div>
 
         {/* Preview & Validation Results */}
-        {isCheckingDuplicates ? (
+        {isParsingFile ? (
+          <div id="sales-import-parsing-text" className="state">
+            Reading uploaded file…
+          </div>
+        ) : isCheckingDuplicates ? (
           <div id="sales-import-checking-text" className="state">
             Checking uploaded dates against existing sales records…
           </div>
         ) : (
-          parsedRows.length > 0 && (
+parsedRows.length > 0 && (
             <div id="sales-import-preview-section">
+              {autoCreateProducts && unmatchedCategories.length > 0 && (
+                <div id="sales-import-category-mapping">
+                  <div className="sales-import-mapping-header">
+                    <div>
+                      <h4 className="sales-import-mapping-title">
+                        Unmatched categories ({unmatchedCategories.length})
+                      </h4>
+                      <p className="sales-import-mapping-desc">
+                        Map each unknown CSV category to an existing database category or create it as a new category with a markup percentage.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="sales-import-mapping-list">
+                    {unmatchedCategories.map((item) => {
+                      const mapping = categoryMappings[item.key] || {
+                        mode: 'create',
+                        targetCategoryId: categories[0] ? String(categories[0].category_id) : '',
+                        markupPercent: DEFAULT_NEW_CATEGORY_MARKUP,
+                      };
+                      const isCreate = mapping.mode === 'create';
+                      const parsedMarkup = parseFloat(mapping.markupPercent);
+                      const markupInvalid =
+                        isCreate && (isNaN(parsedMarkup) || parsedMarkup < 0 || parsedMarkup > 500);
+                      const selectValue = isCreate
+                        ? CREATE_CATEGORY_VALUE
+                        : String(mapping.targetCategoryId);
+
+                      return (
+                        <div key={item.key} className="sales-import-mapping-row">
+                          <div className="sales-import-mapping-source">
+                            <span className="sales-import-mapping-name">{item.displayName}</span>
+                            <span className="sales-import-mapping-meta">
+                              {item.rowCount} row(s), {item.productCount} product(s)
+                            </span>
+                          </div>
+
+                          <div className="sales-import-mapping-controls">
+                            <label
+                              htmlFor={`sales-import-cat-select-${item.key}`}
+                              className="sr-only"
+                            >
+                              Action for category {item.displayName}
+                            </label>
+                            <select
+                              id={`sales-import-cat-select-${item.key}`}
+                              className="select sales-import-mapping-select"
+                              value={selectValue}
+                              onChange={(e) =>
+                                handleCategoryActionChange(item.key, e.target.value)
+                              }
+                            >
+                              <option value={CREATE_CATEGORY_VALUE}>
+                                + Create as new category
+                              </option>
+                              {categories.length > 0 && (
+                                <optgroup label="Map to existing category">
+                                  {categories.map((cat) => (
+                                    <option key={cat.category_id} value={String(cat.category_id)}>
+                                      {cat.category_name} ({cat.markup_percent}% markup)
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              )}
+                            </select>
+
+                            {isCreate && (
+                              <div className="sales-import-mapping-markup-field">
+                                <label
+                                  htmlFor={`sales-import-cat-markup-${item.key}`}
+                                  className="sales-import-mapping-markup-label"
+                                >
+                                  Markup (%)
+                                </label>
+                                <input
+                                  id={`sales-import-cat-markup-${item.key}`}
+                                  className="input tabular sales-import-mapping-markup-input"
+                                  type="number"
+                                  min="0"
+                                  max="500"
+                                  step="0.5"
+                                  aria-invalid={markupInvalid ? 'true' : undefined}
+                                  value={mapping.markupPercent}
+                                  onChange={(e) =>
+                                    handleCategoryMarkupChange(item.key, e.target.value)
+                                  }
+                                />
+                              </div>
+                            )}
+
+                            <span
+                              className={`badge ${isCreate ? 'badge-secondary' : 'badge-outline'}`}
+                            >
+                              {isCreate ? 'New category' : 'Mapped'}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div id="sales-import-summary-grid">
                 <div id="sales-import-stat-ready" className="sales-import-stat-card">
                   <div className="sales-import-stat-label">Ready to import</div>
                   <div className="sales-import-stat-value tabular">{rowsToImport.length}</div>
                   <div className="sales-import-stat-sub">
                     Across {uniqueImportDatesCount} date(s)
+                    {aggregateDailyProducts && aggregatedImportCount < rowsToImport.length
+                      ? ` · ${aggregatedImportCount} daily item(s)`
+                      : ''}
                   </div>
                 </div>
 
@@ -742,6 +1449,9 @@ export default function SalesImport() {
                       <th className="sales-import-preview-th">Row</th>
                       <th className="sales-import-preview-th">Sale date</th>
                       <th className="sales-import-preview-th">Product</th>
+                      {showCategoryColumn && (
+                        <th className="sales-import-preview-th">Category</th>
+                      )}
                       <th className="sales-import-preview-th num">Qty</th>
                       <th className="sales-import-preview-th num">Est. subtotal</th>
                       <th className="sales-import-preview-th">Status</th>
@@ -766,8 +1476,29 @@ export default function SalesImport() {
                             {row.sale_date || row.rawDate}
                           </td>
                           <td className="sales-import-preview-td sales-import-preview-product">
-                            {row.product_name || '—'}
+                            <span className="sales-import-preview-product-wrap">
+                              <span>{row.product_name || '—'}</span>
+                              {row.isNewProduct && (
+                                <span className="badge badge-secondary">New</span>
+                              )}
+                            </span>
                           </td>
+                          {showCategoryColumn && (
+                            <td className="sales-import-preview-td">
+                              {row.resolvedCategory ? (
+                                <span className="sales-import-preview-category-wrap">
+                                  <span>{row.resolvedCategory.name}</span>
+                                  {row.resolvedCategory.type === 'new' ? (
+                                    <span className="badge badge-secondary">New</span>
+                                  ) : row.resolvedCategory.isMapped ? (
+                                    <span className="badge badge-outline">Mapped</span>
+                                  ) : null}
+                                </span>
+                              ) : (
+                                <span className="muted">—</span>
+                              )}
+                            </td>
+                          )}
                           <td className="sales-import-preview-td num">{row.quantity_sold}</td>
                           <td className="sales-import-preview-td num">
                             {row.isValid ? `RM ${row.subtotal.toFixed(2)}` : '—'}
@@ -779,6 +1510,10 @@ export default function SalesImport() {
                               <span className="badge badge-warning">Duplicate date (skipped)</span>
                             ) : row.isDuplicateDate ? (
                               <span className="badge badge-secondary">Date exists (will add)</span>
+                            ) : row.categoryChangedOnExisting ? (
+                              <span className="badge badge-success">Ready (updates category)</span>
+                            ) : row.isNewProduct ? (
+                              <span className="badge badge-success">Ready (new item)</span>
                             ) : (
                               <span className="badge badge-success">Ready</span>
                             )}
@@ -809,12 +1544,18 @@ export default function SalesImport() {
                 </button>
                 <button
                   id="sales-import-confirm-btn"
-                  className={`btn${rowsToImport.length > 0 ? ' is-ready' : ''}`}
+                  className={`btn${
+                    rowsToImport.length > 0 && !hasInvalidMarkupMapping ? ' is-ready' : ''
+                  }`}
                   type="button"
-                  disabled={isImporting || rowsToImport.length === 0}
+                  disabled={isImporting || rowsToImport.length === 0 || hasInvalidMarkupMapping}
                   onClick={handleConfirmImport}
                 >
-                  {isImporting ? 'Importing…' : `Import ${rowsToImport.length} row(s)`}
+                  {isImporting
+                    ? 'Importing…'
+                    : aggregateDailyProducts && aggregatedImportCount < rowsToImport.length
+                    ? `Import ${aggregatedImportCount} daily item(s)`
+                    : `Import ${rowsToImport.length} row(s)`}
                 </button>
               </div>
             </div>

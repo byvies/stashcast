@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Download,
   Filter,
@@ -44,11 +44,26 @@ const HORIZON_OPTIONS = [
   },
 ];
 
+function getDefaultHorizon() {
+  try {
+    const saved = localStorage.getItem('stashcast_prefs');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if ([7, 28, 84].includes(Number(parsed.defaultHorizon))) {
+        return Number(parsed.defaultHorizon);
+      }
+    }
+  } catch {
+    // Ignore invalid localStorage data
+  }
+  return 7;
+}
+
 export default function Forecast({ initialProduct }) {
   const [products, setProducts] = useState([]);
   const [productsError, setProductsError] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(initialProduct || '');
-  const [forecastHorizon, setForecastHorizon] = useState(7);
+  const [forecastHorizon, setForecastHorizon] = useState(getDefaultHorizon);
 
   // Single-Product Forecast States
   const [forecastData, setForecastData] = useState([]);
@@ -69,17 +84,12 @@ export default function Forecast({ initialProduct }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // If user navigated here by clicking a specific product on Dashboard or Inventory
-  const [prevInitialProduct, setPrevInitialProduct] = useState(initialProduct);
-  if (initialProduct !== prevInitialProduct) {
-    setPrevInitialProduct(initialProduct);
-    if (initialProduct) {
-      setSelectedProduct(initialProduct);
-    }
-  }
-
+  // Sync selectedProduct only if initialProduct prop changes after initial mount
+  const prevInitialProductRef = useRef(initialProduct);
   useEffect(() => {
-    if (initialProduct) {
+    if (initialProduct && initialProduct !== prevInitialProductRef.current) {
+      prevInitialProductRef.current = initialProduct;
+      setSelectedProduct(initialProduct);
       runSingleForecast(initialProduct, forecastHorizon);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -105,7 +115,7 @@ export default function Forecast({ initialProduct }) {
     const defaultProduct = initialProduct || (catalog[0]?.product_name ?? '');
     if (defaultProduct) {
       setSelectedProduct(defaultProduct);
-      await runSingleForecast(defaultProduct, 7);
+      await runSingleForecast(defaultProduct, forecastHorizon);
     }
 
     // 2. Load store-wide 7-day forecast summary
@@ -223,7 +233,7 @@ export default function Forecast({ initialProduct }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `stashcast_restock_plan_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `stashcast_restock_plan_${new Date().toLocaleDateString('en-CA')}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }

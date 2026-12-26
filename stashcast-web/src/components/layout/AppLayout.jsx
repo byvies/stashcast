@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { LogOut, PanelLeft, Sun, Moon, X } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -24,20 +24,29 @@ export default function AppLayout({
   );
   const isMobile = useIsMobile();
   const location = useLocation();
+  const menuBtnRef = useRef(null);
+  const wasMobileMenuOpenRef = useRef(false);
 
   useEffect(() => {
     localStorage.setItem('stashcast_sidebar', isCollapsed ? 'collapsed' : 'expanded');
   }, [isCollapsed]);
 
   useEffect(() => {
-    if (!isSidebarOpen) return;
-    const onKey = (e) => {
-      if (e.key === 'Escape') onSidebarOpenChange(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.getElementById('app-sidebar-close-btn')?.focus();
-    return () => document.removeEventListener('keydown', onKey);
-  }, [isSidebarOpen, onSidebarOpenChange]);
+    if (isMobile && isSidebarOpen) {
+      wasMobileMenuOpenRef.current = true;
+      const onKey = (e) => {
+        if (e.key === 'Escape') onSidebarOpenChange(false);
+      };
+      document.addEventListener('keydown', onKey);
+      document.getElementById('app-sidebar-close-btn')?.focus();
+      return () => document.removeEventListener('keydown', onKey);
+    }
+
+    if (wasMobileMenuOpenRef.current && !isSidebarOpen) {
+      wasMobileMenuOpenRef.current = false;
+      menuBtnRef.current?.focus();
+    }
+  }, [isMobile, isSidebarOpen, onSidebarOpenChange]);
 
   function handleSidebarToggle() {
     if (isMobile) onSidebarOpenChange((open) => !open);
@@ -76,7 +85,13 @@ export default function AppLayout({
             title="StashCast"
             onClick={() => isMobile && onSidebarOpenChange(false)}
           >
-            <img src="/stashcast-logo.png" alt="" id="app-sidebar-logo" />
+            <img
+              src="/stashcast-logo.png"
+              alt=""
+              id="app-sidebar-logo"
+              width={36}
+              height={36}
+            />
             <span id="app-sidebar-brand-text">
               <strong id="app-sidebar-title">StashCast</strong>
               <span id="app-sidebar-tagline">Inventory &amp; Forecasting</span>
@@ -153,15 +168,17 @@ export default function AppLayout({
         <header id="app-header">
           <div id="app-header-left">
             <button
+              ref={menuBtnRef}
               id="app-menu-btn"
               type="button"
-              className="btn btn-ghost btn-icon btn-sm"
+              className={`btn btn-ghost btn-sm${isMobile ? '' : ' btn-icon'}`}
               onClick={handleSidebarToggle}
-              aria-label={isMobile ? 'Open menu' : isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={isMobile ? 'Open navigation menu' : isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-expanded={isMobile ? isSidebarOpen : !isCollapsed}
               aria-controls="app-sidebar"
             >
               <PanelLeft aria-hidden="true" />
+              {isMobile && <span className="app-menu-btn-label">Menu</span>}
             </button>
             <span className="separator-vertical" aria-hidden="true" />
             <h1 id="app-page-title">{currentTitle}</h1>

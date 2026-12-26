@@ -77,7 +77,7 @@ export default function App() {
       const { data, error } = await supabase
         .from('Salesman')
         .select('role')
-        .eq('email', userEmail)
+        .ilike('email', userEmail)
         .single();
 
       if (!isMounted) return;
@@ -113,6 +113,7 @@ export default function App() {
           }
         });
       });
+      sessionStorage.removeItem('stashcast_ai_messages');
 
       setSession(null);
       setRole(null);
@@ -145,8 +146,8 @@ export default function App() {
   if (!session) {
     return (
       <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/landing-page1" element={<LandingPage />} />
+        <Route path="/" element={<LandingPage theme={theme} onThemeChange={setTheme} />} />
+        <Route path="/landing-page1" element={<LandingPage theme={theme} onThemeChange={setTheme} />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />

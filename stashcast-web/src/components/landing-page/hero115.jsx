@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { cn } from "cn";
 
@@ -42,7 +43,7 @@ const Hero115 = (props) => {
             {(buttons?.primary || byline) && (
               <div className="flex flex-col items-center gap-3 pt-3 pb-4">
                 {buttons?.primary && (
-                  <Button size="lg" className="w-full sm:w-auto" render={<a href={buttons.primary.url} />} nativeButton={false}>{buttons.primary.text}<ArrowRight className="size-4" /></Button>
+                  <Button size="lg" className="w-full sm:w-auto" render={<Link to={buttons.primary.url} />} nativeButton={false}>{buttons.primary.text}<ArrowRight className="size-4" /></Button>
                 )}
                 {byline && (
                   <div className="text-center text-sm text-muted-foreground">

@@ -2,6 +2,26 @@
 
 A simple record of updates and fixes made to StashCast.
 
+## [v1.4] - 2026-12-26
+
+### Added
+- Managers can now edit product details (name, category, cost, stock, and reorder level) and delete products directly from the Inventory page, including an option to remove linked sales history when needed.
+- Added a light and dark theme toggle to the landing page navigation bar.
+- Added support for uploading Excel (`.xlsx`) sales files alongside `.csv` files, including category mapping and new category creation during import (by MoshuWazuya).
+
+### Changed
+- Turned off automatic product creation during sales import by default so typos do not accidentally create RM 0.00 items.
+- Updated Store & Forecast defaults in Settings so default forecast horizons and reorder levels now apply on the Dashboard, Forecast, and Inventory pages.
+- Updated the workspace font to Outfit and IBM Plex Mono and refreshed styling across pages (including MoshuWazuya's UI updates).
+- Refreshed demand forecasts automatically in the background after POS checkouts, sales imports, and inventory restocks.
+
+### Fixed
+- Fixed duplicate-date checks during sales import so large histories are checked in pages and error messages inside Inventory modals stay visible.
+- Fixed stock updates on POS checkout and Inventory restocking to read fresh database stock first and prevent accidental overwrites.
+- Fixed case-sensitive email lookups across the app and backend, cleared AI chat history on logout, restricted `/ask-ai` to Managers, and supported product names containing `/`.
+
+---
+
 ## [v1.31] - 2026-12-24
 
 ### Changed (by MoshuWazuya)

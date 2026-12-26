@@ -16,7 +16,7 @@
   max-height: calc(100svh - 8rem);
   background: var(--card);
   color: var(--card-foreground);
-  border-radius: 1rem;
+  border-radius: var(--radius-card);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-2xl);
   display: flex;
@@ -43,10 +43,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 1rem 1.25rem;
-  background: oklch(0.12 0 0);
-  color: oklch(0.985 0 0);
-  border-bottom: 1px solid oklch(1 0 0 / 10%);
+  padding: 0.875rem 1.25rem;
+  background: var(--sidebar);
+  color: var(--foreground);
+  border-bottom: 1px solid var(--border);
 }
 
 #floating-ai-header-info {
@@ -69,10 +69,12 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.125rem 0.375rem;
-  border-radius: 999px;
-  background: oklch(1 0 0 / 12%);
-  font-size: 0.625rem;
+  padding: 0.125rem 0.4375rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 0.6875rem;
   font-weight: 500;
   line-height: 1.2;
 }
@@ -96,7 +98,7 @@
 
 #floating-ai-subtitle {
   font-size: 0.75rem;
-  opacity: 0.8;
+  color: var(--muted-foreground);
 }
 
 .floating-ai-header-actions {
@@ -114,15 +116,16 @@
   height: 2rem;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: inherit;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .floating-ai-header-btn:hover:not(:disabled),
 .floating-ai-header-btn:focus-visible {
-  background: oklch(1 0 0 / 20%);
+  background: var(--accent);
+  color: var(--accent-foreground);
 }
 
 .floating-ai-header-btn:disabled {
@@ -236,6 +239,10 @@
 .floating-ai-avatar.is-bot {
   background: color-mix(in oklch, var(--primary) 10%, transparent);
   color: var(--primary);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 [data-theme='dark'] .floating-ai-avatar.is-bot {
@@ -257,10 +264,10 @@
 }
 
 .floating-ai-bubble.is-user {
-  background: oklch(0.12 0 0);
-  color: oklch(0.985 0 0);
+  background: var(--primary);
+  color: var(--primary-foreground);
   border-bottom-right-radius: 0.375rem;
-  border: 1px solid oklch(1 0 0 / 12%);
+  border: 1px solid transparent;
 }
 
 .floating-ai-bubble.is-assistant {
@@ -339,9 +346,9 @@
 }
 
 #floating-ai-input:focus-visible {
-  outline: none;
-  border-color: color-mix(in oklch, var(--primary) 30%, transparent);
-  box-shadow: 0 0 0 2px color-mix(in oklch, var(--primary) 30%, transparent);
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+  border-color: var(--ring);
 }
 
 #floating-ai-input:disabled {
@@ -355,17 +362,17 @@
   width: 2.25rem;
   height: 2.25rem;
   padding: 0;
-  border: 1px solid oklch(1 0 0 / 12%);
-  border-radius: 0.75rem;
-  background: oklch(0.12 0 0);
-  color: oklch(0.985 0 0);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: var(--primary-foreground);
   flex-shrink: 0;
   transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 
 #floating-ai-send-btn:hover:not(:disabled),
 #floating-ai-send-btn:focus-visible {
-  background: color-mix(in oklch, var(--primary) 90%, transparent);
+  background: color-mix(in oklch, var(--primary) 85%, black);
 }
 
 #floating-ai-send-btn:disabled {
@@ -386,10 +393,10 @@
   width: 3.5rem;
   height: 3.5rem;
   padding: 0;
-  border: 1px solid oklch(1 0 0 / 14%);
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: oklch(0.12 0 0);
-  color: oklch(0.985 0 0);
+  background: var(--primary);
+  color: var(--primary-foreground);
   box-shadow: var(--shadow-lg);
   transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -402,7 +409,7 @@
 
 #floating-ai-toggle-btn:hover,
 #floating-ai-toggle-btn:focus-visible {
-  background: color-mix(in oklch, var(--primary) 90%, transparent);
+  background: color-mix(in oklch, var(--primary) 85%, black);
   color: var(--primary-foreground);
 }
 
@@ -419,6 +426,18 @@
 #floating-ai-toggle-btn svg {
   width: 1.5rem;
   height: 1.5rem;
+}
+
+@media (max-width: 767px) {
+  .floating-ai-header-btn,
+  #floating-ai-send-btn {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .floating-ai-prompt-btn {
+    min-height: 2.75rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

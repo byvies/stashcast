@@ -7,10 +7,27 @@ import {
   CircleAlert,
   TrendingUp,
   PackagePlus,
+  Pencil,
+  Trash2,
   RefreshCw,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { mlFetch } from '@/lib/api';
 import './Inventory.css';
+
+function getDefaultReorderLevel() {
+  try {
+    const saved = localStorage.getItem('stashcast_prefs');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      const val = parseInt(parsed.defaultReorderLevel, 10);
+      if (!isNaN(val) && val >= 0) return String(val);
+    }
+  } catch {
+    // Ignore invalid localStorage data
+  }
+  return '30';
+}
 
 export default function Inventory({ onNavigate }) {
   const [products, setProducts] = useState([]);
@@ -31,7 +48,17 @@ export default function Inventory({ onNavigate }) {
     category_id: '',
     cost_price: '',
     current_stock: '30',
-    reorder_level: '30',
+    reorder_level: getDefaultReorderLevel(),
+  });
+
+  // Edit Item Modal States
+  const [editProduct, setEditProduct] = useState(null);
+  const [editForm, setEditForm] = useState({
+    product_name: '',
+    category_id: '',
+    cost_price: '',
+    current_stock: '',
+    reorder_level: '',
   });
 
   // Restock Modal States
@@ -39,6 +66,12 @@ export default function Inventory({ onNavigate }) {
   const [restockCost, setRestockCost] = useState('');
   const [restockQty, setRestockQty] = useState('50');
 
+  // Delete Modal States
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError, setDeleteError] = useState(null);
+
+  // Shared Modal State
+  const [modalError, setModalError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -47,16 +80,20 @@ export default function Inventory({ onNavigate }) {
   }, []);
 
   useEffect(() => {
-    if (!isAddModalOpen && !restockProduct) return;
+    if (!isAddModalOpen && !editProduct && !restockProduct && !deleteTarget) return;
     const onKeyDown = (e) => {
       if (e.key === 'Escape' && !isSubmitting) {
         setIsAddModalOpen(false);
+        setEditProduct(null);
         setRestockProduct(null);
+        setDeleteTarget(null);
+        setDeleteError(null);
+        setModalError(null);
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isAddModalOpen, restockProduct, isSubmitting]);
+  }, [isAddModalOpen, editProduct, restockProduct, deleteTarget, isSubmitting]);
 
   async function fetchInventoryData() {
     setIsLoading(true);
@@ -88,18 +125,21 @@ export default function Inventory({ onNavigate }) {
   // --- ADD NEW ITEM ---
   function openAddModal() {
     setStatusMessage(null);
+    setModalError(null);
+    const defaultReorder = getDefaultReorderLevel();
     setNewItem({
       product_name: '',
       category_id: categories[0] ? String(categories[0].category_id) : '',
       cost_price: '',
-      current_stock: '30',
-      reorder_level: '30',
+      current_stock: defaultReorder,
+      reorder_level: defaultReorder,
     });
     setIsAddModalOpen(true);
   }
 
   async function handleAddSubmit(e) {
     e.preventDefault();
+    setModalError(null);
     const name = newItem.product_name.trim();
     const catId = parseInt(newItem.category_id, 10);
     const cost = parseFloat(newItem.cost_price);
@@ -116,10 +156,15 @@ export default function Inventory({ onNavigate }) {
       isNaN(reorder) ||
       reorder < 0
     ) {
-      setStatusMessage({
-        type: 'error',
-        text: 'Please fill in all fields with valid positive numbers.',
-      });
+      setModalError('Please fill in all fields with valid positive numbers.');
+      return;
+    }
+
+    const duplicate = products.find(
+      (p) => p.product_name.trim().toLowerCase() === name.toLowerCase()
+    );
+    if (duplicate) {
+      setModalError(`A product named "${duplicate.product_name}" already exists in inventory.`);
       return;
     }
 
@@ -143,7 +188,12 @@ export default function Inventory({ onNavigate }) {
 
       // Fallback if Postgres auto-increment sequence wasn't synced after CSV seed import
       if (error && error.code === '23505') {
-        const nextId = products.reduce((max, p) => Math.max(max, Number(p.product_id || 0)), 0) + 1;
+        const { data: maxRow } = await supabase
+          .from('Product')
+          .select('product_id')
+          .order('product_id', { ascending: false })
+          .limit(1);
+        const nextId = (maxRow?.[0]?.product_id || 0) + 1;
         const retry = await supabase.from('Product').insert([{ product_id: nextId, ...payload }]);
         error = retry.error;
       }
@@ -152,13 +202,106 @@ export default function Inventory({ onNavigate }) {
 
       setIsAddModalOpen(false);
       await fetchInventoryData();
+      mlFetch('/forecast-all?refresh=true').catch(() => {});
       setStatusMessage({
         type: 'success',
         text: `Added "${name}" (Selling price: RM ${sellingPrice.toFixed(2)} with ${markup}% markup).`,
       });
     } catch (err) {
       console.error('Add item error:', err);
-      setStatusMessage({ type: 'error', text: `Could not add product: ${err.message}` });
+      setModalError(`Could not add product: ${err.message}`);
+    }
+    setIsSubmitting(false);
+  }
+
+  // --- EDIT ITEM ---
+  function openEditModal(product) {
+    setStatusMessage(null);
+    setModalError(null);
+    setEditProduct(product);
+    setEditForm({
+      product_name: product.product_name || '',
+      category_id: String(product.category_id ?? (categories[0]?.category_id || '')),
+      cost_price: String(product.cost_price ?? 0),
+      current_stock: String(product.current_stock ?? 0),
+      reorder_level: String(product.reorder_level ?? 30),
+    });
+  }
+
+  async function handleEditSubmit(e) {
+    e.preventDefault();
+    if (!editProduct) return;
+    setModalError(null);
+
+    const name = editForm.product_name.trim();
+    const catId = parseInt(editForm.category_id, 10);
+    const cost = parseFloat(editForm.cost_price);
+    const stock = parseInt(editForm.current_stock, 10);
+    const reorder = parseInt(editForm.reorder_level, 10);
+
+    if (
+      !name ||
+      isNaN(catId) ||
+      isNaN(cost) ||
+      cost < 0 ||
+      isNaN(stock) ||
+      stock < 0 ||
+      isNaN(reorder) ||
+      reorder < 0
+    ) {
+      setModalError('Please enter a valid product name, category, cost price, stock, and reorder level.');
+      return;
+    }
+
+    const duplicate = products.find(
+      (p) =>
+        p.product_id !== editProduct.product_id &&
+        p.product_name.trim().toLowerCase() === name.toLowerCase()
+    );
+    if (duplicate) {
+      setModalError(`Another product named "${duplicate.product_name}" already exists.`);
+      return;
+    }
+
+    const chosenCategory = categories.find((c) => c.category_id === catId);
+    const markup = Number(chosenCategory?.markup_percent ?? 0);
+    const newSellingPrice =
+      cost > 0
+        ? parseFloat((cost * (1 + markup / 100)).toFixed(2))
+        : Number(editProduct.product_price || 0);
+
+    const updates = {
+      product_name: name,
+      category_id: catId,
+      cost_price: cost,
+      product_price: newSellingPrice,
+      current_stock: stock,
+      reorder_level: reorder,
+    };
+
+    if (cost !== Number(editProduct.cost_price)) {
+      updates.previous_cost_price = Number(editProduct.cost_price || 0);
+    }
+
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase
+        .from('Product')
+        .update(updates)
+        .eq('product_id', editProduct.product_id);
+
+      if (error) throw error;
+
+      setEditProduct(null);
+      await fetchInventoryData();
+      mlFetch('/forecast-all?refresh=true').catch(() => {});
+      setStatusMessage({
+        type: 'success',
+        text: `Updated "${name}" (Stock: ${stock}, Selling price: RM ${newSellingPrice.toFixed(2)}).`,
+      });
+    } catch (err) {
+      console.error('Edit item error:', err);
+      setModalError(`Could not save changes: ${err.message}`);
     }
     setIsSubmitting(false);
   }
@@ -166,6 +309,7 @@ export default function Inventory({ onNavigate }) {
   // --- RESTOCK MODAL ---
   function openRestockModal(product) {
     setStatusMessage(null);
+    setModalError(null);
     setRestockProduct(product);
     setRestockCost(String(product.cost_price));
     setRestockQty('50');
@@ -174,28 +318,38 @@ export default function Inventory({ onNavigate }) {
   async function handleRestockSubmit(e) {
     e.preventDefault();
     if (!restockProduct) return;
+    setModalError(null);
 
     const newCost = parseFloat(restockCost);
     const addedQty = parseInt(restockQty, 10);
 
     if (isNaN(newCost) || newCost <= 0 || isNaN(addedQty) || addedQty <= 0) {
-      setStatusMessage({
-        type: 'error',
-        text: 'Supplier cost and restock quantity must be greater than 0.',
-      });
+      setModalError('Supplier cost and restock quantity must be greater than 0.');
       return;
     }
 
     const markup = Number(restockProduct.Category?.markup_percent ?? 0);
     const newSellingPrice = parseFloat((newCost * (1 + markup / 100)).toFixed(2));
-    const updatedStock = Number(restockProduct.current_stock || 0) + addedQty;
 
     setIsSubmitting(true);
     try {
+      // Read latest stock first so recent POS checkouts are not overwritten
+      const { data: latestRow, error: fetchErr } = await supabase
+        .from('Product')
+        .select('current_stock, cost_price')
+        .eq('product_id', restockProduct.product_id)
+        .single();
+
+      if (fetchErr) throw fetchErr;
+
+      const latestStock = Number(latestRow?.current_stock ?? restockProduct.current_stock ?? 0);
+      const previousCost = Number(latestRow?.cost_price ?? restockProduct.cost_price ?? 0);
+      const updatedStock = latestStock + addedQty;
+
       const { error } = await supabase
         .from('Product')
         .update({
-          previous_cost_price: restockProduct.cost_price,
+          previous_cost_price: previousCost,
           cost_price: newCost,
           product_price: newSellingPrice,
           current_stock: updatedStock,
@@ -207,14 +361,99 @@ export default function Inventory({ onNavigate }) {
       const updatedName = restockProduct.product_name;
       setRestockProduct(null);
       await fetchInventoryData();
+      mlFetch('/forecast-all?refresh=true').catch(() => {});
       setStatusMessage({
         type: 'success',
         text: `Restocked "${updatedName}" (+${addedQty} units, now ${updatedStock} total). Updated selling price: RM ${newSellingPrice.toFixed(2)}.`,
       });
     } catch (err) {
       console.error('Restock error:', err);
-      setStatusMessage({ type: 'error', text: `Could not restock item: ${err.message}` });
+      setModalError(`Could not restock item: ${err.message}`);
     }
+    setIsSubmitting(false);
+  }
+
+  // --- DELETE PRODUCT ---
+  function openDeleteModal(product) {
+    setStatusMessage(null);
+    setDeleteError(null);
+    setDeleteTarget(product);
+  }
+
+  async function handleConfirmDelete({ removeSalesHistory = false } = {}) {
+    if (!deleteTarget || isSubmitting) return;
+    setIsSubmitting(true);
+    setDeleteError(null);
+
+    try {
+      if (removeSalesHistory) {
+        const { error: salesErr } = await supabase
+          .from('Sales_List')
+          .delete()
+          .eq('product_id', deleteTarget.product_id);
+
+        if (salesErr) {
+          setDeleteError({
+            code: salesErr.code || 'SALES_DELETE_FAILED',
+            message: salesErr.message || 'Could not remove linked sales records.',
+          });
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
+      const { data, error } = await supabase
+        .from('Product')
+        .delete()
+        .eq('product_id', deleteTarget.product_id)
+        .select('product_id');
+
+      if (error) {
+        if (error.code === '23503') {
+          setDeleteError({
+            code: 'FOREIGN_KEY',
+            message:
+              'This product is linked to existing sales records. Click "Delete product & sales history" below if you want to remove both.',
+          });
+        } else {
+          setDeleteError({
+            code: error.code || 'DELETE_FAILED',
+            message: error.message || 'Could not delete item from Supabase.',
+          });
+        }
+        setIsSubmitting(false);
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        setDeleteError({
+          code: 'NOT_DELETED',
+          message:
+            'The product could not be deleted. Check that the Manager DELETE RLS policy is enabled on the Product table in Supabase.',
+        });
+        setIsSubmitting(false);
+        return;
+      }
+
+      const deletedName = deleteTarget.product_name;
+      setDeleteTarget(null);
+      setDeleteError(null);
+      await fetchInventoryData();
+      mlFetch('/forecast-all?refresh=true').catch(() => {});
+      setStatusMessage({
+        type: 'success',
+        text: removeSalesHistory
+          ? `Deleted "${deletedName}" and its linked sales records.`
+          : `Deleted "${deletedName}" from inventory.`,
+      });
+    } catch (err) {
+      console.error('Delete product error:', err);
+      setDeleteError({
+        code: 'DELETE_FAILED',
+        message: err?.message || 'Could not delete item from Supabase.',
+      });
+    }
+
     setIsSubmitting(false);
   }
 
@@ -238,6 +477,17 @@ export default function Inventory({ onNavigate }) {
       ? (parsedNewCost * (1 + newItemMarkup / 100)).toFixed(2)
       : null;
 
+  const selectedEditCat = categories.find(
+    (c) => String(c.category_id) === String(editForm.category_id)
+  );
+  const editItemMarkup = Number(selectedEditCat?.markup_percent ?? 0);
+  const parsedEditCost = parseFloat(editForm.cost_price);
+  const editItemPreviewPrice = editProduct
+    ? !isNaN(parsedEditCost) && parsedEditCost > 0
+      ? (parsedEditCost * (1 + editItemMarkup / 100)).toFixed(2)
+      : Number(editProduct.product_price || 0).toFixed(2)
+    : null;
+
   const restockMarkup = Number(restockProduct?.Category?.markup_percent ?? 0);
   const parsedRestockCost = parseFloat(restockCost);
   const parsedRestockQty = parseInt(restockQty, 10);
@@ -260,7 +510,7 @@ export default function Inventory({ onNavigate }) {
         <div id="inventory-header-info">
           <h2 id="inventory-title" className="page-title">Inventory</h2>
           <p id="inventory-subtitle" className="page-description">
-            Manage {products.length} products, add items, and restock with automatic category markup.
+            Manage {products.length} products, edit stock or categories, restock, and remove items.
           </p>
         </div>
         <div className="page-actions">
@@ -357,7 +607,7 @@ export default function Inventory({ onNavigate }) {
         </div>
       </div>
 
-      {/* Products Table */}
+{/* Products Table */}
       <div id="inventory-table-card" className="card">
         <div className="table-wrap card-flush">
           <table id="inventory-table" className="table">
@@ -434,11 +684,28 @@ export default function Inventory({ onNavigate }) {
                           </button>
                           <button
                             type="button"
+                            className="btn btn-xs btn-ghost inventory-edit-btn"
+                            onClick={() => openEditModal(p)}
+                          >
+                            <Pencil aria-hidden="true" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
                             className="btn btn-xs btn-ghost inventory-forecast-btn"
                             onClick={() => onNavigate?.('forecast', p.product_name)}
                           >
                             <TrendingUp aria-hidden="true" />
                             <span>Forecast</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-xs btn-ghost inventory-delete-btn"
+                            aria-label={`Delete ${p.product_name}`}
+                            title={`Delete ${p.product_name}`}
+                            onClick={() => openDeleteModal(p)}
+                          >
+                            <Trash2 aria-hidden="true" />
                           </button>
                         </div>
                       </td>
@@ -453,15 +720,11 @@ export default function Inventory({ onNavigate }) {
 
       {/* ADD NEW ITEM MODAL */}
       {isAddModalOpen && (
-        /* Keyboard users dismiss with Escape or Cancel */
-        /* unslop-anything-ignore clickable-div */
         <div
           id="inventory-add-modal-backdrop"
           className="dialog-backdrop inventory-modal-backdrop"
           onClick={() => !isSubmitting && setIsAddModalOpen(false)}
         >
-          {/* Inner container stops backdrop click propagation */}
-          {/* unslop-anything-ignore clickable-div */}
           <div
             id="inventory-add-modal"
             className="dialog-content inventory-modal"
@@ -473,6 +736,12 @@ export default function Inventory({ onNavigate }) {
             <h3 id="inventory-add-modal-title" className="dialog-title">
               Add new product
             </h3>
+            {modalError && (
+              <div className="alert alert-destructive" role="alert">
+                <CircleAlert aria-hidden="true" />
+                <div className="alert-body">{modalError}</div>
+              </div>
+            )}
             <form id="inventory-add-form" className="inventory-modal-form" onSubmit={handleAddSubmit}>
               <div id="inventory-add-name-group" className="field">
                 <label htmlFor="inventory-add-name-input" className="label inventory-field-label">
@@ -525,7 +794,7 @@ export default function Inventory({ onNavigate }) {
                 />
               </div>
 
-              <div id="inventory-add-stock-grid">
+              <div id="inventory-add-stock-grid" className="inventory-modal-stock-grid">
                 <div id="inventory-add-stock-group" className="field">
                   <label htmlFor="inventory-add-stock-input" className="label inventory-field-label">
                     Initial stock
@@ -589,17 +858,151 @@ export default function Inventory({ onNavigate }) {
         </div>
       )}
 
+      {/* EDIT ITEM MODAL */}
+      {editProduct && (
+        <div
+          id="inventory-edit-modal-backdrop"
+          className="dialog-backdrop inventory-modal-backdrop"
+          onClick={() => !isSubmitting && setEditProduct(null)}
+        >
+          <div
+            id="inventory-edit-modal"
+            className="dialog-content inventory-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="inventory-edit-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 id="inventory-edit-modal-title" className="dialog-title">
+                Edit product
+              </h3>
+              <p className="dialog-description">
+                Update name, category, supplier cost, live stock count, or reorder level.
+              </p>
+            </div>
+            {modalError && (
+              <div className="alert alert-destructive" role="alert">
+                <CircleAlert aria-hidden="true" />
+                <div className="alert-body">{modalError}</div>
+              </div>
+            )}
+            <form id="inventory-edit-form" className="inventory-modal-form" onSubmit={handleEditSubmit}>
+              <div className="field">
+                <label htmlFor="inventory-edit-name-input" className="label inventory-field-label">
+                  Product name
+                </label>
+                <input
+                  id="inventory-edit-name-input"
+                  className="input inventory-field-input"
+                  type="text"
+                  autoFocus
+                  required
+                  value={editForm.product_name}
+                  onChange={(e) => setEditForm({ ...editForm, product_name: e.target.value })}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="inventory-edit-category-select" className="label inventory-field-label">
+                  Category
+                </label>
+                <select
+                  id="inventory-edit-category-select"
+                  className="select inventory-field-select"
+                  value={editForm.category_id}
+                  onChange={(e) => setEditForm({ ...editForm, category_id: e.target.value })}
+                >
+                  {categories.map((cat) => (
+                    <option key={cat.category_id} value={cat.category_id}>
+                      {cat.category_name} ({cat.markup_percent}% markup)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="inventory-edit-cost-input" className="label inventory-field-label">
+                  Supplier cost price (RM)
+                </label>
+                <input
+                  id="inventory-edit-cost-input"
+                  className="input tabular inventory-field-input"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  required
+                  value={editForm.cost_price}
+                  onChange={(e) => setEditForm({ ...editForm, cost_price: e.target.value })}
+                />
+              </div>
+
+              <div className="inventory-modal-stock-grid">
+                <div className="field">
+                  <label htmlFor="inventory-edit-stock-input" className="label inventory-field-label">
+                    Current stock
+                  </label>
+                  <input
+                    id="inventory-edit-stock-input"
+                    className="input tabular inventory-field-input"
+                    type="number"
+                    min="0"
+                    required
+                    value={editForm.current_stock}
+                    onChange={(e) => setEditForm({ ...editForm, current_stock: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="inventory-edit-reorder-input" className="label inventory-field-label">
+                    Reorder level
+                  </label>
+                  <input
+                    id="inventory-edit-reorder-input"
+                    className="input tabular inventory-field-input"
+                    type="number"
+                    min="0"
+                    required
+                    value={editForm.reorder_level}
+                    onChange={(e) => setEditForm({ ...editForm, reorder_level: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="alert alert-info">
+                <div className="alert-body">
+                  Selling price ({editItemMarkup}% markup):{' '}
+                  <strong className="tabular">
+                    RM {Number(editProduct.product_price || 0).toFixed(2)}
+                  </strong>{' '}
+                  to <strong className="tabular">RM {editItemPreviewPrice}</strong>
+                </div>
+              </div>
+
+              <div className="dialog-footer inventory-modal-actions">
+                <button
+                  className="btn btn-outline inventory-modal-cancel-btn"
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setEditProduct(null)}
+                >
+                  Cancel
+                </button>
+                <button className="btn" type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? 'Saving…' : 'Save changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* RESTOCK MODAL */}
       {restockProduct && (
-        /* Keyboard users dismiss with Escape or Cancel */
-        /* unslop-anything-ignore clickable-div */
         <div
           id="inventory-restock-modal-backdrop"
           className="dialog-backdrop inventory-modal-backdrop"
           onClick={() => !isSubmitting && setRestockProduct(null)}
         >
-          {/* Inner container stops backdrop click propagation */}
-          {/* unslop-anything-ignore clickable-div */}
           <div
             id="inventory-restock-modal"
             className="dialog-content inventory-modal"
@@ -616,6 +1019,12 @@ export default function Inventory({ onNavigate }) {
                 {restockProduct.product_name} ({restockProduct.Category?.category_name || 'Uncategorized'})
               </p>
             </div>
+            {modalError && (
+              <div className="alert alert-destructive" role="alert">
+                <CircleAlert aria-hidden="true" />
+                <div className="alert-body">{modalError}</div>
+              </div>
+            )}
 
             <form
               id="inventory-restock-form"
@@ -700,6 +1109,81 @@ export default function Inventory({ onNavigate }) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE PRODUCT MODAL */}
+      {deleteTarget && (
+        <div
+          id="inventory-delete-modal-backdrop"
+          className="dialog-backdrop inventory-modal-backdrop"
+          onClick={() => !isSubmitting && setDeleteTarget(null)}
+        >
+          <div
+            id="inventory-delete-modal"
+            className="dialog-content inventory-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="inventory-delete-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 id="inventory-delete-modal-title" className="dialog-title">
+                Delete product
+              </h3>
+              <p className="dialog-description">
+                Delete <strong>{deleteTarget.product_name}</strong> (stock:{' '}
+                <span className="tabular">{deleteTarget.current_stock}</span>, selling price:{' '}
+                <span className="tabular">RM {Number(deleteTarget.product_price).toFixed(2)}</span>
+                ) from inventory? This action cannot be undone.
+              </p>
+            </div>
+
+            {deleteError && (
+              <div
+                className={`alert ${
+                  deleteError.code === 'FOREIGN_KEY' ? 'alert-warning' : 'alert-destructive'
+                }`}
+                role="alert"
+              >
+                <CircleAlert aria-hidden="true" />
+                <div className="alert-body">{deleteError.message}</div>
+              </div>
+            )}
+
+            <div className="dialog-footer inventory-modal-actions">
+              <button
+                className="btn btn-outline inventory-modal-cancel-btn"
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteError(null);
+                }}
+              >
+                Cancel
+              </button>
+              {deleteError?.code === 'FOREIGN_KEY' ? (
+                <button
+                  className="btn btn-destructive"
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => handleConfirmDelete({ removeSalesHistory: true })}
+                >
+                  {isSubmitting ? 'Deleting…' : 'Delete product & sales history'}
+                </button>
+              ) : (
+                <button
+                  className="btn btn-destructive"
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => handleConfirmDelete({ removeSalesHistory: false })}
+                >
+                  {isSubmitting ? 'Deleting…' : 'Delete product'}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

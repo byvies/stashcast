@@ -11,6 +11,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { mlFetch } from '@/lib/api';
 import './POS.css';
 
 // Local YYYY-MM-DD so late-night/early-morning MYT sales get the right date
@@ -22,7 +23,7 @@ export default function POS() {
   const [products, setProducts] = useState([]);
   const [cart, setCart] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [staffId, setStaffId] = useState(2);
+  const [staffId, setStaffId] = useState(null);
   const [staffName, setStaffName] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -50,12 +51,15 @@ export default function POS() {
 
     const email = userRes?.data?.user?.email;
     if (email) {
-      const { data: staff } = await supabase
+      const { data: staff, error: staffErr } = await supabase
         .from('Salesman')
         .select('salesman_id, full_name')
-        .eq('email', email)
+        .ilike('email', email)
         .single();
-      if (staff) {
+      if (staffErr || !staff) {
+        console.error('POS staff lookup error:', staffErr);
+        setLoadError((prev) => prev || 'Could not verify your cashier profile in Salesman table.');
+      } else {
         setStaffId(staff.salesman_id);
         setStaffName(staff.full_name);
       }
@@ -123,6 +127,13 @@ export default function POS() {
 
   async function handleCheckout() {
     if (cart.length === 0 || isCheckingOut) return;
+    if (!staffId) {
+      setStatusMessage({
+        type: 'error',
+        text: 'Cashier profile not verified. Please click Retry or sign in again before completing a sale.',
+      });
+      return;
+    }
 
     setIsCheckingOut(true);
     setStatusMessage(null);
@@ -196,14 +207,31 @@ export default function POS() {
 
       if (listError) throw listError;
 
-      // 3. Deduct Stock
+      // 3. Deduct Stock (read latest stock from DB first to avoid stale overwrites)
+      const cartProductIds = cart.map((item) => item.product_id);
+      const { data: latestProducts, error: latestErr } = await supabase
+        .from('Product')
+        .select('product_id, current_stock')
+        .in('product_id', cartProductIds);
+
+      if (latestErr) throw latestErr;
+
+      const latestStockMap = {};
+      (latestProducts || []).forEach((p) => {
+        latestStockMap[p.product_id] = Number(p.current_stock || 0);
+      });
+
       const stockResults = await Promise.all(
-        cart.map((item) =>
-          supabase
+        cart.map((item) => {
+          const currentStock =
+            latestStockMap[item.product_id] !== undefined
+              ? latestStockMap[item.product_id]
+              : Number(item.current_stock || 0);
+          return supabase
             .from('Product')
-            .update({ current_stock: Math.max(0, Number(item.current_stock) - item.qty) })
-            .eq('product_id', item.product_id)
-        )
+            .update({ current_stock: Math.max(0, currentStock - item.qty) })
+            .eq('product_id', item.product_id);
+        })
       );
 
       const stockErr = stockResults.find((res) => res.error)?.error;
@@ -212,6 +240,7 @@ export default function POS() {
       const itemCount = cart.reduce((sum, item) => sum + item.qty, 0);
       setCart([]);
       await fetchProducts();
+      mlFetch('/forecast-all?refresh=true').catch(() => {});
       setStatusMessage({
         type: 'success',
         text: `Sale #${saleData.sales_id} completed (${itemCount} item(s), Total: RM ${totalAmount.toFixed(2)}).`,

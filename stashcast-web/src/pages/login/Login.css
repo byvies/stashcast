@@ -20,7 +20,12 @@
   flex-direction: column;
   gap: 1.5rem;
   width: 100%;
-  max-width: 24rem;
+  max-width: 26rem;
+  padding: 2rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
 }
 
 #login-header {
@@ -32,15 +37,21 @@
 }
 
 #login-logo {
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 9999px;
   object-fit: contain;
 }
 
+[data-theme='dark'] #login-logo {
+  background: #ffffff;
+  padding: 3px;
+}
+
 #login-title {
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1.75rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 2rem;
 }
 
 #login-subtitle {

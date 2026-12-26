@@ -45,6 +45,21 @@ const HORIZON_OPTIONS = [
   },
 ];
 
+function getDefaultHorizon() {
+  try {
+    const saved = localStorage.getItem('stashcast_prefs');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if ([7, 28, 84].includes(Number(parsed.defaultHorizon))) {
+        return Number(parsed.defaultHorizon);
+      }
+    }
+  } catch {
+    // Ignore invalid localStorage data
+  }
+  return 7;
+}
+
 export default function Dashboard({ onNavigate }) {
   const [products, setProducts] = useState([]);
   const [randomItems, setRandomItems] = useState([]);
@@ -54,7 +69,7 @@ export default function Dashboard({ onNavigate }) {
   // Pre-loaded Top-Seller Forecast Spotlight States (3 Selectable Items + 3 Horizons)
   const [spotlightChoices, setSpotlightChoices] = useState([]);
   const [spotlightProduct, setSpotlightProduct] = useState(null);
-  const [forecastHorizon, setForecastHorizon] = useState(7);
+  const [forecastHorizon, setForecastHorizon] = useState(getDefaultHorizon);
   const [spotlightForecast, setSpotlightForecast] = useState([]);
   const [spotlightTotal, setSpotlightTotal] = useState(null);
   const [spotlightMAE, setSpotlightMAE] = useState(null);
@@ -115,7 +130,7 @@ export default function Dashboard({ onNavigate }) {
       setSpotlightChoices(pickedThree);
 
       if (pickedThree.length > 0) {
-        await fetchSpotlightForecast(pickedThree[0], 7);
+        await fetchSpotlightForecast(pickedThree[0], forecastHorizon);
       } else {
         setIsLoadingSpotlight(false);
       }

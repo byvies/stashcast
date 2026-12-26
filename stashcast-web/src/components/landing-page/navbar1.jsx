@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Menu } from "lucide-react";
+import { Menu, Moon, Sun } from "lucide-react";
 import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
@@ -28,14 +28,21 @@ const Navbar1 = ({
     login: { title: "Sign in", url: "/login" },
   },
 
-  className,
+  theme = "light",
+  onThemeChange,
+  className
 }) => {
+  const isLight = theme === "light";
+  const handleThemeToggle = () => {
+    onThemeChange?.(isLight ? "dark" : "light");
+  };
   return (
     <section id="top" className={cn("py-4", className)}>
       <div className="container mx-auto px-4 md:px-6">
         {/* Desktop Menu */}
         <nav className="hidden items-center justify-between lg:flex">
           <div className="flex items-center gap-6">
+            {/* Logo */}
             <Link to={logo.url || "/"} className="flex items-center gap-2">
               {logo.src && (
                 <img
@@ -60,16 +67,27 @@ const Navbar1 = ({
               ))}
             </div>
           </div>
-          <div className="flex gap-2">
-            <Button size="sm" render={<Link to={auth.login.url} />} nativeButton={false}>
-              {auth.login.title}
-            </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" render={<Link to={auth.login.url} />} nativeButton={false}>{auth.login.title}</Button>
+            {onThemeChange && (
+              <button
+                id="landing-theme-toggle-btn"
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={handleThemeToggle}
+                aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
+                title={isLight ? "Dark mode" : "Light mode"}
+              >
+                {isLight ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+              </button>
+            )}
           </div>
         </nav>
 
         {/* Mobile Menu */}
         <div className="block lg:hidden">
           <div className="flex items-center justify-between">
+            {/* Logo */}
             <Link to={logo.url || "/"} className="flex items-center gap-2">
               {logo.src && (
                 <img
@@ -82,10 +100,21 @@ const Navbar1 = ({
                 {logo.title}
               </span>
             </Link>
-            <Sheet>
-              <SheetTrigger render={<Button variant="outline" size="icon" />}>
-                <Menu className="size-4" />
-              </SheetTrigger>
+            <div className="flex items-center gap-2">
+              {onThemeChange && (
+                <button
+                  id="landing-mobile-theme-toggle-btn"
+                  type="button"
+                  className="btn btn-ghost btn-icon btn-sm min-h-11 min-w-11"
+                  onClick={handleThemeToggle}
+                  aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
+                  title={isLight ? "Dark mode" : "Light mode"}
+                >
+                  {isLight ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+                </button>
+              )}
+              <Sheet>
+                <SheetTrigger render={<Button variant="outline" size="icon" className="min-h-11 min-w-11" aria-label="Open navigation menu" />}><Menu className="size-4" aria-hidden="true" /></SheetTrigger>
               <SheetContent className="overflow-y-auto">
                 <SheetHeader>
                   <SheetTitle>
@@ -111,12 +140,11 @@ const Navbar1 = ({
                       </a>
                     ))}
                   </div>
-                  <Button render={<Link to={auth.login.url} />} nativeButton={false}>
-                    {auth.login.title}
-                  </Button>
+                  <Button render={<Link to={auth.login.url} />} nativeButton={false}>{auth.login.title}</Button>
                 </div>
               </SheetContent>
-            </Sheet>
+              </Sheet>
+            </div>
           </div>
         </div>
       </div>
